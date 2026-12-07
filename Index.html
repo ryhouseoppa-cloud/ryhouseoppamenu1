@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ry House OPPA - Đặt món</title>
+<style>
+  :root { --cam:#f58220; --nau:#5a2d0c; --nen:#fff7ee; --xam:#8a7a6d; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { max-width:100%; overflow-x:hidden; }
+  body { margin:0; font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--nen); color:#2b1a0e; padding-bottom:90px; }
+  header { background:var(--cam); color:#fff; text-align:center; padding:16px 12px; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:20px; letter-spacing:.5px; }
+  header p { margin:2px 0 0; font-size:12px; opacity:.9; }
+  .group { margin:16px 12px 6px; font-weight:700; color:var(--nau); font-size:15px; }
+  .item { display:flex; align-items:center; gap:10px; background:#fff; margin:8px 12px; padding:10px; border-radius:12px; box-shadow:0 1px 4px rgba(90,45,12,.08); }
+  .item.off { opacity:.5; }
+  .thumb { width:76px; height:76px; border-radius:10px; object-fit:cover; flex:none; background:#f3e6d6; }
+  .info { flex:1; min-width:0; }
+  .name { font-size:14px; line-height:1.3; font-weight:600; }
+  .desc { font-size:12px; color:var(--xam); line-height:1.35; margin-top:2px; }
+  .price { color:var(--cam); font-weight:700; font-size:14px; margin-top:3px; }
+  .price.na { color:var(--xam); font-weight:400; font-style:italic; }
+  .qty { display:flex; align-items:center; gap:6px; flex:none; }
+  .qty button { width:34px; height:34px; border-radius:50%; border:none; background:var(--cam); color:#fff; font-size:20px; line-height:1; cursor:pointer; }
+  .qty button.minus { background:#eee; color:#555; }
+  .qty button:disabled { opacity:.35; }
+  .qty span { min-width:18px; text-align:center; font-weight:700; }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:#fff; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); box-shadow:0 -2px 10px rgba(0,0,0,.12); z-index:6; }
+  .btn { width:100%; border:none; border-radius:12px; padding:14px; font-size:16px; font-weight:700; background:var(--cam); color:#fff; cursor:pointer; }
+  .btn:disabled { background:#ccc; }
+  .btn.alt { background:#eee; color:#444; margin-top:8px; }
+  .btn.ok { background:#1e9e4a; }
+  .btn.line { background:#fff; color:var(--nau); border:2px solid var(--nau); margin-top:8px; }
+  .overlay { position:fixed; inset:0; background:#fff7ee; z-index:20; overflow:auto; display:none; }
+  .overlay.show { display:block; }
+  .panel { max-width:480px; margin:0 auto; padding:16px; }
+  .panel h2 { margin:6px 0 12px; color:var(--nau); text-align:center; }
+  .bill { background:#fff; border-radius:12px; padding:14px; box-shadow:0 1px 4px rgba(90,45,12,.1); }
+  .row { display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px dashed #e6d8c8; font-size:14px; }
+  .row .l { flex:1; }
+  .total { display:flex; justify-content:space-between; font-size:18px; font-weight:800; padding-top:12px; color:var(--nau); }
+  .qrbox { text-align:center; margin:14px 0 6px; }
+  .qrbox img { width:100%; max-width:300px; border-radius:10px; background:#fff; }
+  .note { font-size:12.5px; color:var(--xam); text-align:center; margin:6px 0; }
+  .payinfo { background:#fff; border-radius:12px; padding:6px 12px; margin:10px 0; box-shadow:0 1px 4px rgba(90,45,12,.08); }
+  .pi { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px dashed #e6d8c8; font-size:14px; }
+  .pi:last-child { border-bottom:none; }
+  .pi .k { color:var(--xam); width:84px; flex:none; font-size:13px; }
+  .pi .v { flex:1; font-weight:700; word-break:break-all; }
+  .pi button { border:1px solid var(--cam); background:#fff; color:var(--cam); border-radius:8px; padding:6px 10px; font-size:13px; font-weight:700; cursor:pointer; flex:none; }
+  a.btn { display:block; text-align:center; text-decoration:none; }
+  .wait { display:flex; align-items:center; justify-content:center; gap:8px; margin:8px 0 12px; font-size:14px; font-weight:600; color:var(--nau); text-align:center; }
+  .spin { width:16px; height:16px; border:3px solid #ddc9b4; border-top-color:var(--cam); border-radius:50%; animation:sp 1s linear infinite; flex:none; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  .notice { background:#fff3d6; border:1px solid #f0d28a; border-radius:10px; padding:10px 12px; font-size:13px; line-height:1.45; margin:10px 0 14px; color:#5a3d00; }
+  input[type=text], input[type=tel] { width:100%; padding:11px; border:1px solid #ddc9b4; border-radius:10px; font-size:16px; margin-top:8px; }
+  .seg { display:flex; gap:8px; margin-top:10px; }
+  .seg label { flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:11px 6px; background:#fff; border:1px solid #ddc9b4; border-radius:10px; font-size:14px; font-weight:600; color:var(--nau); }
+  .seg input { margin:0; accent-color:var(--cam); }
+  .err { color:#c0392b; font-size:13px; font-weight:600; margin-top:8px; min-height:0; }
+  input:disabled { background:#f5efe8; color:#6b5a4b; }
+  #diag { position:fixed; left:8px; right:8px; top:8px; z-index:50; background:#fff; border:2px solid var(--nau); border-radius:12px; padding:12px; font-size:13px; line-height:1.5; box-shadow:0 4px 18px rgba(0,0,0,.25); display:none; }
+  #diag b.bad { color:#c0392b; } #diag b.good { color:#1e9e4a; }
+  .success { text-align:center; padding-top:60px; }
+  .success .tick { font-size:64px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Ry House OPPA</h1>
+  <p>Chọn món và bấm Xác nhận đặt hàng</p>
+</header>
+
+<div id="menu"></div>
+
+<div class="bar">
+  <button class="btn" id="btnOrder" disabled>Xác nhận đặt hàng</button>
+</div>
+
+<!-- Màn hình Bill + thanh toán -->
+<div class="overlay" id="billScreen">
+  <div class="panel">
+    <h2>Hóa đơn của bạn</h2>
+    <div class="bill">
+      <div class="row" style="border:none"><b>Mã đơn: <span id="orderCode"></span></b></div>
+      <div id="billRows"></div>
+      <div class="total"><span>TỔNG CỘNG</span><span id="billTotal"></span></div>
+    </div>
+    <input type="text" id="custName" placeholder="Họ tên (bắt buộc) *" autocomplete="name">
+    <input type="tel" id="custPhone" placeholder="Số điện thoại (bắt buộc) *" autocomplete="tel">
+    <div class="seg">
+      <label><input type="radio" name="fulfil" value="pickup" checked> Nhận tại chỗ</label>
+      <label><input type="radio" name="fulfil" value="delivery"> Giao tới địa chỉ</label>
+    </div>
+    <input type="text" id="custAddr" placeholder="Địa chỉ giao hàng (bắt buộc) *" style="display:none" autocomplete="street-address">
+    <input type="text" id="custNote" placeholder="Ghi chú (ít cay, không hành...)">
+    <div class="err" id="formErr"></div>
+    <button class="btn" id="btnContinue" style="margin-top:12px">Tiếp tục thanh toán</button>
+
+    <div id="paySection" style="display:none">
+      <div class="notice">
+        <b>Lưu ý:</b><br>
+        • Khách <b>chuyển khoản</b>: chuyển xong, nhấn <b>Tôi đã chuyển khoản</b>.<br>
+        • Khách <b>thanh toán tiền mặt</b>: nhấn <b>Xác nhận thanh toán tiền mặt</b>.
+      </div>
+
+      <a class="btn" id="btnOpenApp" href="#" target="_blank" rel="noopener">Mở app ngân hàng để chuyển khoản</a>
+      <div class="note">Số tiền và nội dung được điền sẵn. Nếu app không tự điền, hãy dùng thông tin bên dưới hoặc quét mã QR.</div>
+
+      <div class="payinfo">
+        <div class="pi"><span class="k">Ngân hàng</span><span class="v" id="piBank"></span></div>
+        <div class="pi"><span class="k">Chủ TK</span><span class="v" id="piName"></span></div>
+        <div class="pi"><span class="k">Số TK</span><span class="v" id="piAcc"></span><button data-copy="piAcc">Sao chép</button></div>
+        <div class="pi"><span class="k">Số tiền</span><span class="v" id="piAmt"></span><button data-copy="piAmtRaw">Sao chép</button></div>
+        <div class="pi"><span class="k">Nội dung</span><span class="v" id="piMemo"></span><button data-copy="piMemo">Sao chép</button></div>
+      </div>
+      <span id="piAmtRaw" style="display:none"></span>
+
+      <div class="qrbox">
+        <img id="qrImg" alt="QR thanh toán">
+        <div class="note">Hoặc quét mã QR (giữ ngón tay vào mã để lưu ảnh, rồi mở app ngân hàng chọn quét từ ảnh).</div>
+      </div>
+
+      <button class="btn ok" id="btnPaid">Tôi đã chuyển khoản</button>
+      <button class="btn line" id="btnCash">Xác nhận thanh toán tiền mặt</button>
+      <button class="btn line" id="btnLater">Thanh toán sau</button>
+    </div>
+    <button class="btn alt" id="btnBack">Quay lại sửa món</button>
+  </div>
+</div>
+
+<!-- Màn hình xác nhận đơn hàng -->
+<div class="overlay" id="doneScreen">
+  <div class="panel">
+    <div class="success" style="padding-top:24px">
+      <div class="tick">✅</div>
+      <h2>Đã gửi đơn hàng!</h2>
+      <p id="doneMsg"></p>
+    </div>
+    <div class="bill" style="margin-top:14px">
+      <div class="row" style="border:none"><b>HÓA ĐƠN XÁC NHẬN</b><b id="doneOrderCode"></b></div>
+      <div id="doneCustomer" style="font-size:13px;line-height:1.6;padding:4px 0 8px"></div>
+      <div id="doneBillRows"></div>
+      <div class="total"><span>TỔNG CỘNG</span><span id="doneBillTotal"></span></div>
+    </div>
+    <div class="notice" style="margin-top:14px">
+      <b>⏱ Thời gian dự kiến hoàn thành: khoảng 10 phút</b><br>
+      Thời gian có thể thay đổi tùy lượng đơn tại quán. Ry House OPPA sẽ kiểm tra thanh toán và chuẩn bị món cho bạn.
+    </div>
+    <button class="btn" id="btnNew">Đặt đơn mới</button>
+  </div>
+</div>
+
+<div id="diag"></div>
+
+<script>
+/* ================== CẤU HÌNH ==================
+   Muốn đổi tài khoản nhận tiền, sửa các dòng PAY_* và ACCOUNT_NAME bên dưới. */
+const CONFIG = {
+  SHOP_NAME: "Ry House OPPA",
+  PAY_LABEL: "TPBank",
+  PAY_BIN: "970423",
+  PAY_APP: "tpb",           // mã app ngân hàng cho nút "Mở app" (TPBank = tpb)
+  PAY_ACCOUNT: "10005883682",
+  ACCOUNT_NAME: "LUONG VAN BAO",
+  PAY_MEMO_PREFIX: "",         // tiền tố nội dung chuyển khoản (để trống)
+  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzJhHZTU67a3YQpT2eA_-X2FCDmGsytOvB9WYzcrTLJW38hoqgqsEuTaRpUZTm5Qyjd5w/exec",
+  SECRET: "dANGHUAN9258@",
+  PAGE_VERSION: "2026-12-07-e"
+};
+
+/* ================== MENU - BẠN SỬA GIÁ Ở ĐÂY ==================
+   Mỗi món là một dòng:  ["Tên món", giá, "link ảnh", "mô tả", còn hàng?]
+   - Giá viết đủ số, ví dụ 35000 (không dấu chấm).
+   - Link ảnh, mô tả: có thể bỏ trống hoặc không viết.
+   - Hết món: thêm  , false  vào cuối dòng.
+   Ví dụ đủ: ["Cơm Gà Viên Sốt Kem", 30000, "https://.../anh.jpg", "Gà viên sốt kem béo ngậy", true]
+   Ví dụ gọn: ["Cơm Gà Viên Sốt Kem", 30000],
+   Nhớ giữ dấu phẩy ở cuối mỗi dòng (trừ dòng cuối của mỗi nhóm). */
+const MENU = [
+  ["Cơm gà viên", [
+    ["Cơm Gà Viên Nấm Tỏi (Gà Viên Rán)", 20000],
+    ["Cơm Gà Viên Bơ Tỏi (Gà Viên Rán)", 30000],
+    ["Cơm Gà Viên Sốt Kem", 30000],
+    ["Cơm Gà Viên Nấm Sốt Cay Hàn Quốc (Vị Gochujang)", 30000],
+    ["Cơm Gà Viên Rán Sốt Hành Hồng (Chua Ngọt BBQ)", 30000],
+    ["Cơm Gà Sốt Teriyaki (Sốt Nhật)", 30000],
+    ["Cơm Gà Viên Sốt Cay Xủ Xù Kù", 30000],
+    ["Cơm Gà Viên Tươi Sốt Tiêu", 30000]
+  ]],
+  ["Combo cơm + Hồng trà", [
+    ["Combo Cơm Phủ Trứng + Gà Sốt Kim + Hồng Trà", 65000],
+    ["Combo Cơm Phủ Trứng Kimchi + Gà Sốt Tỏi + Hồng Trà", 65000],
+    ["Combo Cơm Phủ 2 Trứng Kimchi + Gà Sốt Ngọt + Hồng Trà", 65000],
+    ["Combo Cơm Phủ 2 Trứng Kimchi + Gà Sốt Cay + Hồng Trà", 65000],
+    ["Combo Cơm Thêm 2 Trứng + Gà Sốt Tỏi + Hồng Trà", 65000]
+  ]],
+  ["Trứng", [["Trứng Cuộn Rong Biển", 22000], ["Trứng Ốp La", 20000]]],
+  ["Bánh gạo / Tokbokki", [
+    ["Bánh Gạo Gà Viên Sốt Teriyaki", 35000],
+    ["Bánh Gạo Gà Viên Sốt Tương Ngọt", 35000],
+    ["Tokpokki Gà Sốt Bơ Tỏi", 35000],
+    ["Tokbokki Gà Sốt Cay Ryhouse (10tok/6ga)", 35000],
+    ["Tok Chiên + Gà Viên Lắc Phomai (6ga14tok)", 35000],
+    ["Tokbokki Gà Phomai (16tok 7ga)", 36000],
+    ["Tokbokki Gà Viên 2 Vị Sốt Kem và Sốt Hàn", 55000],
+    ["Ăn Vặt Tokbokki 2 Vị Sốt Bơ Tỏi + Sốt Hàn Chua Cay", 55000],
+    ["Ăn Vặt Tokbokki 2 Vị Sốt Kem + Sốt Tương Cà Chua Ngọt", 55000]
+  ]],
+  ["Cơm trộn / Mì trộn", [
+    ["Cơm Trộn Kimchi Xúc Xích Gà Viên Ớpla", 40000],
+    ["Mì Trộn Sate Hành Phi Gà Viên Cay Ớpla", 40000],
+    ["Mì Trộn Sate Hành Phi Xúc Xích Gà Viên Ớpla", 40000],
+    ["Mì Trộn Sate Hành Phi Chả Cá HQ Cay Ớpla", 40000],
+    ["Cơm Trộn Gojuchang Rong Biển Kimchi Ớpla Gà Viên", 45000],
+    ["Mì Trộn Phomai Cay + Gà Cay", 40000],
+    ["Mì Siêu Cay Gà Phomai", 40000],
+    ["Mì Trộn Đơn Giản", 25000],
+    ["Mì Trộn Sốt Cay + Gà Viên Xúc Xích Cay + Ớpla Kimchi", 45000],
+    ["Mì Trộn Gojuchang Rong Biển Kimchi Ớpla Gà Viên", 45000]
+  ]],
+  ["Gà viên ăn vặt", [
+    ["Gà Viên Tươi Lắc Phomai 12V", 0],
+    ["Gà Viên Sốt Tương Teriyaki", 35000],
+    ["Ăn Vặt Gà Viên Tươi Sốt Kem Mayo", 35000],
+    ["Gà Viên Tươi Sốt Bơ Tỏi", 35000],
+    ["Ăn Vặt Gà Viên Sốt Phomai (15 Viên)", 55000],
+    ["Ăn Vặt Gà Viên Sốt 3 Vị (15 viên gà + sốt là 250gr)", 55000],
+    ["Combo Gà Viên 6 Vị 30 Viên + 1 Hồng Trà + Kimchi dưa xả lách", 100000]
+  ]],
+  ["Xúc xích / Khoai tây", [
+    ["Xúc Xích Chiên 2 Cây", 20000],
+    ["Khoai Tây Chiên Lắc Phomai", 25000],
+    ["Khoai Tây Chiên chấm sốt kem cà", 25000]
+  ]],
+  ["Đồ uống", [
+    ["Trà Xanh Lài Đậm Vị", 15000],
+    ["Hồng Trà Sủi Bọt (Hương Gỗ Khói)", 15000]
+  ]]
+];
+
+/* ================== LOGIC ================== */
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n).toLocaleString("vi-VN") + "đ";
+let flat = [];            // danh sách phẳng các món đang hiển thị
+let byName = {};          // tên món -> món
+const cart = {};          // tên món -> số lượng
+let currentCode = "", currentKey = "";
+
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function menuList(){
+  const out = [];
+  MENU.forEach(([group, items]) => items.forEach(([name, price, img, desc, available]) =>
+    out.push({ group, name, price, img: img || "", desc: desc || "", available: available !== false })));
+  return out;
+}
+
+function renderMenu(list){
+  flat = list.slice();
+  byName = {};
+  let html = "", lastGroup = null;
+  flat.forEach((it, id) => {
+    byName[it.name] = it;
+    if (it.group !== lastGroup){
+      html += `<div class="group">${esc(it.group)}</div>`;
+      lastGroup = it.group;
+    }
+    const canBuy = it.price > 0 && it.available;
+    const priceHtml = it.price > 0
+      ? `<div class="price">${fmt(it.price)}${it.available ? "" : " · Hết hàng"}</div>`
+      : `<div class="price na">${it.available ? "Chưa có giá" : "Hết hàng"}</div>`;
+    const img = it.img ? `<img class="thumb" src="${esc(it.img)}" alt="" loading="lazy" onerror="this.style.display='none'">` : "";
+    const desc = it.desc ? `<div class="desc">${esc(it.desc)}</div>` : "";
+    html += `<div class="item${canBuy ? "" : " off"}">
+      ${img}
+      <div class="info"><div class="name">${esc(it.name)}</div>${desc}${priceHtml}</div>
+      <div class="qty">
+        <button class="minus" data-id="${id}" data-d="-1" id="m${id}" style="visibility:hidden">−</button>
+        <span id="q${id}" style="visibility:hidden">0</span>
+        <button data-id="${id}" data-d="1" ${canBuy ? "" : "disabled"}>+</button>
+      </div>
+    </div>`;
+  });
+  $("menu").innerHTML = html;
+  flat.forEach((it, id) => showQty(id));
+  updateBar();
+}
+
+function showQty(id){
+  const q = cart[flat[id].name] || 0;
+  $("q" + id).textContent = q;
+  $("q" + id).style.visibility = q ? "visible" : "hidden";
+  $("m" + id).style.visibility = q ? "visible" : "hidden";
+}
+
+function changeQty(id, d){
+  const name = flat[id].name;
+  const q = Math.max(0, (cart[name] || 0) + d);
+  if (q === 0) delete cart[name]; else cart[name] = q;
+  showQty(id);
+  updateBar();
+}
+
+function totals(){
+  let count = 0, sum = 0;
+  Object.keys(cart).forEach(n => { count += cart[n]; sum += cart[n] * byName[n].price; });
+  return { count, sum };
+}
+
+function updateBar(){
+  const t = totals();
+  const b = $("btnOrder");
+  b.disabled = t.count === 0;
+  b.textContent = t.count ? `Xác nhận đặt hàng (${t.count} món – ${fmt(t.sum)})` : "Xác nhận đặt hàng";
+}
+
+function newCode(){
+  const d = new Date();
+  const p = n => String(n).padStart(2, "0");
+  return "RY" + p(d.getDate()) + p(d.getMonth()+1) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+}
+
+/* ---------- Gửi đơn lên Apps Script ---------- */
+function fulfil(){ return document.querySelector('input[name="fulfil"]:checked').value; }
+function toggleAddr(){ $("custAddr").style.display = fulfil() === "delivery" ? "" : "none"; }
+function setFormLocked(l){
+  ["custName","custPhone","custAddr","custNote"].forEach(i => $(i).disabled = l);
+  document.querySelectorAll('input[name="fulfil"]').forEach(r => r.disabled = l);
+}
+function validateForm(){
+  const name = $("custName").value.trim();
+  const phone = $("custPhone").value.replace(/[\s.\-]/g, "");
+  if (name.length < 2) return "Vui lòng nhập họ tên.";
+  if (!/^(0|\+?84)\d{8,10}$/.test(phone)) return "Vui lòng nhập số điện thoại hợp lệ.";
+  if (fulfil() === "delivery" && $("custAddr").value.trim().length < 5) return "Vui lòng nhập địa chỉ giao hàng.";
+  return "";
+}
+
+function orderPayload(method){
+  const t = totals();
+  return {
+    secret: CONFIG.SECRET,
+    method: method,                       // transfer | cash | later
+    shop: CONFIG.SHOP_NAME,
+    code: currentCode,
+    time: new Date().toLocaleString("vi-VN"),
+    customer: $("custName").value.trim(),
+    phone: $("custPhone").value.trim(),
+    fulfil: fulfil(),                     // pickup | delivery
+    address: fulfil() === "delivery" ? $("custAddr").value.trim() : "",
+    note: $("custNote").value.trim(),
+    items: Object.keys(cart).map(n => ({ name: n, qty: cart[n], price: byName[n].price })),
+    total: t.sum
+  };
+}
+
+async function sendOrder(method){
+  if (!CONFIG.APPS_SCRIPT_URL) throw new Error("Chưa cấu hình Apps Script URL.");
+  // Apps Script không cho trình duyệt đọc trực tiếp phản hồi POST cross-origin.
+  // Gửi POST dạng text/plain rồi hỏi trạng thái bằng JSONP.
+  await fetch(CONFIG.APPS_SCRIPT_URL, {
+    method: "POST", mode: "no-cors",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(orderPayload(method))
+  });
+  const result = await pollOrderStatus(currentKey);
+  if (!result.ok) {
+    const details = [];
+    if (!result.email) details.push("Gmail: " + (result.emailError || "chưa gửi được"));
+    if (!result.telegram) details.push("Telegram: " + (result.telegramError || "chưa gửi được"));
+    throw new Error("Đơn chưa gửi đủ đến quán. " + details.join(" | "));
+  }
+  return result;
+}
+
+function pollOrderStatus(code){
+  return new Promise((resolve, reject) => {
+    let finished = false, attempts = 0;
+    const callbackName = "__ryOrderStatus_" + Date.now();
+    const cleanup = () => {
+      finished = true;
+      try { delete window[callbackName]; } catch(e) { window[callbackName] = undefined; }
+      if (script.parentNode) script.parentNode.removeChild(script);
+    };
+    const script = document.createElement("script");
+    window[callbackName] = data => {
+      if (data && data.pending) return; // POST có thể đang được Apps Script xử lý
+      cleanup();
+      if (data && (data.email || data.telegram || data.error === undefined)) resolve(data);
+      else if (data && data.error) reject(new Error("Không tìm thấy đơn trên máy chủ: " + data.error));
+      else reject(new Error("Máy chủ chưa ghi nhận được đơn. Vui lòng thử lại."));
+    };
+    const check = () => {
+      if (finished) return;
+      attempts++;
+      script.src = CONFIG.APPS_SCRIPT_URL + "?action=status&code=" +
+        encodeURIComponent(code) + "&callback=" + callbackName + "&t=" + Date.now();
+      if (attempts >= 12) {
+        cleanup();
+        reject(new Error("Quá thời gian chờ máy chủ. Vui lòng kiểm tra lại đơn trước khi gửi lại."));
+      }
+    };
+    script.onerror = () => {
+      if (attempts >= 12) { cleanup(); reject(new Error("Không kiểm tra được trạng thái máy chủ.")); }
+    };
+    document.head.appendChild(script);
+    const tick = () => {
+      if (finished) return;
+      check();
+      if (!finished && attempts < 12) setTimeout(tick, 900);
+    };
+    tick();
+  });
+}
+
+function showBill(){
+  const t = totals();
+  currentCode = newCode();
+  currentKey = currentCode.replace("-", "");
+  $("orderCode").textContent = currentCode;
+  $("billRows").innerHTML = Object.keys(cart).map(n => {
+    const q = cart[n];
+    return `<div class="row"><div class="l">${q} x ${esc(n)}</div><div>${fmt(q * byName[n].price)}</div></div>`;
+  }).join("");
+  $("billTotal").textContent = fmt(t.sum);
+  // Bước 1: khách điền thông tin. Phần thanh toán chỉ hiện sau khi điền đủ.
+  $("paySection").style.display = "none";
+  $("btnContinue").style.display = "";
+  $("formErr").textContent = "";
+  setFormLocked(false);
+  $("billScreen").classList.add("show");
+  window.scrollTo(0, 0);
+}
+
+function continuePay(){
+  const err = validateForm();
+  $("formErr").textContent = err;
+  if (err) return;
+  const t = totals();
+  const memo = CONFIG.PAY_MEMO_PREFIX + currentKey;
+  setFormLocked(true);
+  $("btnContinue").style.display = "none";
+
+  $("piBank").textContent = CONFIG.PAY_LABEL;
+  $("piName").textContent = CONFIG.ACCOUNT_NAME;
+  $("piAcc").textContent = CONFIG.PAY_ACCOUNT;
+  $("piAmt").textContent = fmt(t.sum);
+  $("piAmtRaw").textContent = String(t.sum);
+  $("piMemo").textContent = memo;
+
+  // Nút mở thẳng app ngân hàng (deep link VietQR) với số tiền và nội dung điền sẵn
+  $("btnOpenApp").textContent = `Mở app ${CONFIG.PAY_LABEL} để chuyển khoản`;
+  $("btnOpenApp").href = `https://dl.vietqr.io/pay?app=${encodeURIComponent(CONFIG.PAY_APP)}`
+    + `&ba=${encodeURIComponent(CONFIG.PAY_ACCOUNT + "@" + CONFIG.PAY_APP)}&bn=${encodeURIComponent(CONFIG.PAY_LABEL)}`
+    + `&am=${t.sum}&tn=${encodeURIComponent(memo)}`;
+
+  const qr = $("qrImg");
+  qr.style.display = "";
+  qr.onerror = () => { qr.style.display = "none"; };
+  qr.src = `https://img.vietqr.io/image/${encodeURIComponent(CONFIG.PAY_BIN)}-${encodeURIComponent(CONFIG.PAY_ACCOUNT)}-compact2.png`
+    + `?amount=${t.sum}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(CONFIG.ACCOUNT_NAME)}`;
+  $("paySection").style.display = "block";
+}
+
+async function copyText(txt, btn){
+  try { await navigator.clipboard.writeText(txt); }
+  catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch (e2) {}
+    document.body.removeChild(ta);
+  }
+  const old = btn.textContent; btn.textContent = "Đã chép ✓";
+  setTimeout(() => { btn.textContent = old; }, 1500);
+}
+
+document.querySelectorAll('input[name="fulfil"]').forEach(r => r.addEventListener("change", toggleAddr));
+
+async function submitOrder(method){
+  const btns = [$("btnPaid"), $("btnCash"), $("btnLater")];
+  btns.forEach(b => b.disabled = true);
+  try {
+    await sendOrder(method);
+    showDone(method);
+  } catch (e) {
+    alert((e && e.message ? e.message : "Gửi đơn bị lỗi.") +
+      "\\nBạn hãy báo nhân viên kiểm tra trước khi tạo đơn mới để tránh trùng đơn.");
+  }
+  btns.forEach(b => b.disabled = false);
+}
+
+function showDone(kind){
+  const code = `<b>${esc(currentCode)}</b>`;
+  const msg = {
+    transfer: `Quán đã nhận thông báo chuyển khoản của đơn ${code}.<br>Quán sẽ kiểm tra giao dịch và chuẩn bị món cho bạn nhé.`,
+    cash:     `Đơn ${code} đã được gửi tới quán.<br>Vui lòng thanh toán <b>tiền mặt</b> cho quán khi nhận món.`,
+    later:    `Đơn ${code} đã được gửi tới quán.<br>Bạn chọn <b>thanh toán sau</b>, vui lòng thanh toán cho quán khi nhận món.`
+  }[kind];
+  $("doneMsg").innerHTML = msg;
+  $("doneOrderCode").textContent = currentCode;
+  const fulfilText = fulfil() === "delivery" ? "Giao tới địa chỉ: " + $("custAddr").value.trim() : "Nhận tại quán";
+  const customerLines = [
+    "Khách hàng: " + esc($("custName").value.trim()),
+    "Điện thoại: " + esc($("custPhone").value.trim()),
+    esc(fulfilText),
+    $("custNote").value.trim() ? "Ghi chú: " + esc($("custNote").value.trim()) : ""
+  ].filter(Boolean);
+  $("doneCustomer").innerHTML = customerLines.join("<br>");
+  $("doneBillRows").innerHTML = Object.keys(cart).map(n => {
+    const q = cart[n];
+    return `<div class="row"><div class="l">${q} x ${esc(n)}</div><div>${fmt(q * byName[n].price)}</div></div>`;
+  }).join("");
+  $("doneBillTotal").textContent = fmt(totals().sum);
+  $("billScreen").classList.remove("show");
+  $("doneScreen").classList.add("show");
+  window.scrollTo(0, 0);
+}
+
+function resetAll(){
+  Object.keys(cart).forEach(n => delete cart[n]);
+  flat.forEach((it, id) => showQty(id));
+  ["custName","custPhone","custAddr","custNote"].forEach(i => $(i).value = "");
+  document.querySelector('input[name="fulfil"][value="pickup"]').checked = true;
+  toggleAddr();
+  updateBar();
+  $("doneScreen").classList.remove("show");
+  window.scrollTo(0, 0);
+}
+
+$("menu").addEventListener("click", e => {
+  const b = e.target.closest("button[data-id]");
+  if (b) changeQty(+b.dataset.id, +b.dataset.d);
+});
+$("btnOrder").addEventListener("click", showBill);
+$("btnContinue").addEventListener("click", continuePay);
+$("btnBack").addEventListener("click", () => $("billScreen").classList.remove("show"));
+$("btnPaid").addEventListener("click", () => submitOrder("transfer"));
+$("btnCash").addEventListener("click", () => submitOrder("cash"));
+$("btnLater").addEventListener("click", () => submitOrder("later"));
+document.addEventListener("click", e => { const b = e.target.closest("button[data-copy]"); if (b) copyText($(b.dataset.copy).textContent, b); });
+$("btnNew").addEventListener("click", resetAll);
+renderMenu(menuList());
+
+/* Trang kiểm tra cho chủ quán: mở link web kèm ?kiemtra  (ví dụ .../ryhouseoppamenu1/?kiemtra) */
+(async function(){
+  if (!/kiemtra/.test(location.search)) return;
+  const box = $("diag");
+  box.style.display = "block";
+  const line = (ok, t) => `<div><b class="${ok ? "good" : "bad"}">${ok ? "✔" : "✘"}</b> ${t}</div>`;
+  let html = `<b>Kiểm tra hệ thống</b>` +
+    line(true, `Trang web bản <b>${CONFIG.PAGE_VERSION}</b> · nhận tiền: <b>${esc(CONFIG.PAY_LABEL)}</b> ${esc(CONFIG.PAY_ACCOUNT)}`);
+  box.innerHTML = html + "<div>Đang kiểm tra Apps Script...</div>";
+  try {
+    const r = await fetch(CONFIG.APPS_SCRIPT_URL + "?action=version&t=" + Date.now());
+    const j = await r.json();
+    if (!j.version) throw new Error("no version");
+    const same = j.version === CONFIG.PAGE_VERSION;
+    html += line(same, same ? `Apps Script đúng bản mới <b>${esc(j.version)}</b>` : `Apps Script đang là bản <b>${esc(j.version)}</b>, khác bản trang web. Hãy dán lại code và triển khai Phiên bản mới.`);
+    html += line(!!j.telegram, j.telegram ? "Telegram đã được cài đặt." : "Telegram <b>chưa cài</b> (không bắt buộc).");
+  } catch (e) {
+    html += line(false, "<b>Apps Script chưa phải bản mới</b> hoặc chưa triển khai Phiên bản mới (đang chạy code cũ). Hãy dán lại file .gs mới rồi Triển khai → Quản lý các bản triển khai → Chỉnh sửa → Phiên bản mới.");
+  }
+  box.innerHTML = html + `<button class="btn alt" id="diagClose">Đóng</button>`;
+  $("diagClose").addEventListener("click", () => box.style.display = "none");
+})();
+</script>
+</body>
+</html>
