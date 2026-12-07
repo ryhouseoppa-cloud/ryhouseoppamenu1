@@ -7,6 +7,7 @@
 <style>
   :root { --cam:#f58220; --nau:#5a2d0c; --nen:#fff7ee; --xam:#8a7a6d; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { max-width:100%; overflow-x:hidden; }
   body { margin:0; font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--nen); color:#2b1a0e; padding-bottom:90px; }
   header { background:var(--cam); color:#fff; text-align:center; padding:16px 12px; position:sticky; top:0; z-index:5; }
   header h1 { margin:0; font-size:20px; letter-spacing:.5px; }
@@ -42,11 +43,25 @@
   .qrbox { text-align:center; margin:14px 0 6px; }
   .qrbox img { width:100%; max-width:300px; border-radius:10px; background:#fff; }
   .note { font-size:12.5px; color:var(--xam); text-align:center; margin:6px 0; }
+  .payinfo { background:#fff; border-radius:12px; padding:6px 12px; margin:10px 0; box-shadow:0 1px 4px rgba(90,45,12,.08); }
+  .pi { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px dashed #e6d8c8; font-size:14px; }
+  .pi:last-child { border-bottom:none; }
+  .pi .k { color:var(--xam); width:84px; flex:none; font-size:13px; }
+  .pi .v { flex:1; font-weight:700; word-break:break-all; }
+  .pi button { border:1px solid var(--cam); background:#fff; color:var(--cam); border-radius:8px; padding:6px 10px; font-size:13px; font-weight:700; cursor:pointer; flex:none; }
+  a.btn { display:block; text-align:center; text-decoration:none; }
   .wait { display:flex; align-items:center; justify-content:center; gap:8px; margin:8px 0 12px; font-size:14px; font-weight:600; color:var(--nau); text-align:center; }
   .spin { width:16px; height:16px; border:3px solid #ddc9b4; border-top-color:var(--cam); border-radius:50%; animation:sp 1s linear infinite; flex:none; }
   @keyframes sp { to { transform:rotate(360deg); } }
   .notice { background:#fff3d6; border:1px solid #f0d28a; border-radius:10px; padding:10px 12px; font-size:13px; line-height:1.45; margin:10px 0 14px; color:#5a3d00; }
-  input[type=text], input[type=tel] { width:100%; padding:11px; border:1px solid #ddc9b4; border-radius:10px; font-size:15px; margin-top:8px; }
+  input[type=text], input[type=tel] { width:100%; padding:11px; border:1px solid #ddc9b4; border-radius:10px; font-size:16px; margin-top:8px; }
+  .seg { display:flex; gap:8px; margin-top:10px; }
+  .seg label { flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:11px 6px; background:#fff; border:1px solid #ddc9b4; border-radius:10px; font-size:14px; font-weight:600; color:var(--nau); }
+  .seg input { margin:0; accent-color:var(--cam); }
+  .err { color:#c0392b; font-size:13px; font-weight:600; margin-top:8px; min-height:0; }
+  input:disabled { background:#f5efe8; color:#6b5a4b; }
+  #diag { position:fixed; left:8px; right:8px; top:8px; z-index:50; background:#fff; border:2px solid var(--nau); border-radius:12px; padding:12px; font-size:13px; line-height:1.5; box-shadow:0 4px 18px rgba(0,0,0,.25); display:none; }
+  #diag b.bad { color:#c0392b; } #diag b.good { color:#1e9e4a; }
   .success { text-align:center; padding-top:60px; }
   .success .tick { font-size:64px; }
 </style>
@@ -54,9 +69,7 @@
 <body>
 
 <header>
-  <h1>Ry House OPPA
-    128 Đồ Chiểu, Vũng Tàu
-  </h1>
+  <h1>Ry House OPPA</h1>
   <p>Chọn món và bấm Xác nhận đặt hàng</p>
 </header>
 
@@ -75,25 +88,45 @@
       <div id="billRows"></div>
       <div class="total"><span>TỔNG CỘNG</span><span id="billTotal"></span></div>
     </div>
-    <input type="text" id="custName" placeholder="Tên của bạn (hoặc số bàn)">
-    <input type="tel" id="custPhone" placeholder="Số điện thoại (không bắt buộc)">
+    <input type="text" id="custName" placeholder="Họ tên (bắt buộc) *" autocomplete="name">
+    <input type="tel" id="custPhone" placeholder="Số điện thoại (bắt buộc) *" autocomplete="tel">
+    <div class="seg">
+      <label><input type="radio" name="fulfil" value="pickup" checked> Nhận tại chỗ</label>
+      <label><input type="radio" name="fulfil" value="delivery"> Giao tới địa chỉ</label>
+    </div>
+    <input type="text" id="custAddr" placeholder="Địa chỉ giao hàng (bắt buộc) *" style="display:none" autocomplete="street-address">
     <input type="text" id="custNote" placeholder="Ghi chú (ít cay, không hành...)">
+    <div class="err" id="formErr"></div>
+    <button class="btn" id="btnContinue" style="margin-top:12px">Tiếp tục thanh toán</button>
 
-    <div class="notice">
-      <b>Lưu ý:</b><br>
-      • Khách <b>chuyển khoản</b>: bill sẽ <b>tự xác nhận</b> khi quán nhận được tiền, bạn không cần bấm gì.<br>
-      • Khách <b>thanh toán tiền mặt</b>: nhấn <b>Xác nhận thanh toán tiền mặt</b>.
+    <div id="paySection" style="display:none">
+      <div class="notice">
+        <b>Lưu ý:</b><br>
+        • Khách <b>chuyển khoản</b>: chuyển xong, nhấn <b>Tôi đã chuyển khoản</b>.<br>
+        • Khách <b>thanh toán tiền mặt</b>: nhấn <b>Xác nhận thanh toán tiền mặt</b>.
+      </div>
+
+      <a class="btn" id="btnOpenApp" href="#" target="_blank" rel="noopener">Mở app ngân hàng để chuyển khoản</a>
+      <div class="note">Số tiền và nội dung được điền sẵn. Nếu app không tự điền, hãy dùng thông tin bên dưới hoặc quét mã QR.</div>
+
+      <div class="payinfo">
+        <div class="pi"><span class="k">Ngân hàng</span><span class="v" id="piBank"></span></div>
+        <div class="pi"><span class="k">Chủ TK</span><span class="v" id="piName"></span></div>
+        <div class="pi"><span class="k">Số TK</span><span class="v" id="piAcc"></span><button data-copy="piAcc">Sao chép</button></div>
+        <div class="pi"><span class="k">Số tiền</span><span class="v" id="piAmt"></span><button data-copy="piAmtRaw">Sao chép</button></div>
+        <div class="pi"><span class="k">Nội dung</span><span class="v" id="piMemo"></span><button data-copy="piMemo">Sao chép</button></div>
+      </div>
+      <span id="piAmtRaw" style="display:none"></span>
+
+      <div class="qrbox">
+        <img id="qrImg" alt="QR thanh toán">
+        <div class="note">Hoặc quét mã QR (giữ ngón tay vào mã để lưu ảnh, rồi mở app ngân hàng chọn quét từ ảnh).</div>
+      </div>
+
+      <button class="btn ok" id="btnPaid">Tôi đã chuyển khoản</button>
+      <button class="btn line" id="btnCash">Xác nhận thanh toán tiền mặt</button>
+      <button class="btn line" id="btnLater">Thanh toán sau</button>
     </div>
-
-    <div class="qrbox">
-      <img id="qrImg" alt="QR thanh toán">
-      <div class="note">Quét mã QR bằng app ngân hàng hoặc MoMo. Số tiền và nội dung đã điền sẵn, vui lòng <b>không sửa</b>.</div>
-      <div class="note" id="bankText"></div>
-    </div>
-    <div class="wait" id="waitBox"><div class="spin"></div><span id="waitText">Đang chờ nhận tiền chuyển khoản...</span></div>
-
-    <button class="btn ok" id="btnCash">Xác nhận thanh toán tiền mặt</button>
-    <button class="btn line" id="btnLater">Thanh toán sau</button>
     <button class="btn alt" id="btnBack">Quay lại sửa món</button>
   </div>
 </div>
@@ -108,19 +141,22 @@
   </div>
 </div>
 
+<div id="diag"></div>
+
 <script>
 /* ================== CẤU HÌNH ==================
-   Muốn đổi tài khoản nhận tiền, sửa 4 dòng PAY_* bên dưới.
-   Ví dụ TPBank:  PAY_LABEL "TPBank", PAY_BIN "TPB", PAY_ACCOUNT "02483471001" */
+   Muốn đổi tài khoản nhận tiền, sửa các dòng PAY_* và ACCOUNT_NAME bên dưới. */
 const CONFIG = {
   SHOP_NAME: "Ry House OPPA",
   PAY_LABEL: "TPBank",
-  PAY_BIN: "971025",
+  PAY_BIN: "970423",
+  PAY_APP: "tpb",           // mã app ngân hàng cho nút "Mở app" (TPBank = tpb)
   PAY_ACCOUNT: "10005883682",
   ACCOUNT_NAME: "LUONG VAN BAO",
-  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzJhHZTU67a3YQpT2eA_-X2FCDmGsytOvB9WYzcrTLJW38hoqgqsEuTaRpUZTm5Qyjd5w/execULueURis30XVJ2SzzNRQredMR-q1rRXK9U0h7cc8cCYSPyUwYO2iT9eD8PJfkqKQ/exec",
+  PAY_MEMO_PREFIX: "",         // tiền tố nội dung chuyển khoản (để trống)
+  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzJhHZTU67a3YQpT2eA_-X2FCDmGsytOvB9WYzcrTLJW38hoqgqsEuTaRpUZTm5Qyjd5w/exec",
   SECRET: "dANGHUAN9258@",
-  WAIT_MINUTES: 10          // Chờ tiền chuyển khoản tối đa bao nhiêu phút
+  PAGE_VERSION: "2026-12-07-d"
 };
 
 /* ================== MENU - BẠN SỬA GIÁ Ở ĐÂY ==================
@@ -133,7 +169,7 @@ const CONFIG = {
    Nhớ giữ dấu phẩy ở cuối mỗi dòng (trừ dòng cuối của mỗi nhóm). */
 const MENU = [
   ["Cơm gà viên", [
-    ["Cơm Gà Viên Nấm Tỏi (Gà Viên Rán)", 30000],
+    ["Cơm Gà Viên Nấm Tỏi (Gà Viên Rán)", 20000],
     ["Cơm Gà Viên Bơ Tỏi (Gà Viên Rán)", 30000],
     ["Cơm Gà Viên Sốt Kem", 30000],
     ["Cơm Gà Viên Nấm Sốt Cay Hàn Quốc (Vị Gochujang)", 30000],
@@ -155,8 +191,8 @@ const MENU = [
     ["Bánh Gạo Gà Viên Sốt Tương Ngọt", 35000],
     ["Tokpokki Gà Sốt Bơ Tỏi", 35000],
     ["Tokbokki Gà Sốt Cay Ryhouse (10tok/6ga)", 35000],
-    ["Tok Chiên + Gà Viên Lắc Phomai)", 35000],
-    ["Tokbokki Gà Phomai)", 36000],
+    ["Tok Chiên + Gà Viên Lắc Phomai (6ga14tok)", 35000],
+    ["Tokbokki Gà Phomai (16tok 7ga)", 36000],
     ["Tokbokki Gà Viên 2 Vị Sốt Kem và Sốt Hàn", 55000],
     ["Ăn Vặt Tokbokki 2 Vị Sốt Bơ Tỏi + Sốt Hàn Chua Cay", 55000],
     ["Ăn Vặt Tokbokki 2 Vị Sốt Kem + Sốt Tương Cà Chua Ngọt", 55000]
@@ -199,7 +235,7 @@ const fmt = n => Number(n).toLocaleString("vi-VN") + "đ";
 let flat = [];            // danh sách phẳng các món đang hiển thị
 let byName = {};          // tên món -> món
 const cart = {};          // tên món -> số lượng
-let currentCode = "", currentKey = "", pollTimer = null, pollUntil = 0, syncTimer = null;
+let currentCode = "", currentKey = "";
 
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -276,6 +312,21 @@ function newCode(){
 }
 
 /* ---------- Gửi đơn lên Apps Script ---------- */
+function fulfil(){ return document.querySelector('input[name="fulfil"]:checked').value; }
+function toggleAddr(){ $("custAddr").style.display = fulfil() === "delivery" ? "" : "none"; }
+function setFormLocked(l){
+  ["custName","custPhone","custAddr","custNote"].forEach(i => $(i).disabled = l);
+  document.querySelectorAll('input[name="fulfil"]').forEach(r => r.disabled = l);
+}
+function validateForm(){
+  const name = $("custName").value.trim();
+  const phone = $("custPhone").value.replace(/[\s.\-]/g, "");
+  if (name.length < 2) return "Vui lòng nhập họ tên.";
+  if (!/^(0|\+?84)\d{8,10}$/.test(phone)) return "Vui lòng nhập số điện thoại hợp lệ.";
+  if (fulfil() === "delivery" && $("custAddr").value.trim().length < 5) return "Vui lòng nhập địa chỉ giao hàng.";
+  return "";
+}
+
 function orderPayload(method){
   const t = totals();
   return {
@@ -286,6 +337,8 @@ function orderPayload(method){
     time: new Date().toLocaleString("vi-VN"),
     customer: $("custName").value.trim(),
     phone: $("custPhone").value.trim(),
+    fulfil: fulfil(),                     // pickup | delivery
+    address: fulfil() === "delivery" ? $("custAddr").value.trim() : "",
     note: $("custNote").value.trim(),
     items: Object.keys(cart).map(n => ({ name: n, qty: cart[n], price: byName[n].price })),
     total: t.sum
@@ -301,36 +354,7 @@ async function sendOrder(method){
   });
 }
 
-/* ---------- Chờ tiền chuyển khoản (tự xác nhận) ---------- */
-function stopPolling(){
-  if (pollTimer){ clearInterval(pollTimer); pollTimer = null; }
-  clearTimeout(syncTimer);
-}
-
-function startPolling(){
-  const key = currentKey;
-  pollUntil = Date.now() + CONFIG.WAIT_MINUTES * 60000;
-  $("waitBox").style.display = "flex";
-  $("waitText").textContent = "Đang chờ nhận tiền chuyển khoản...";
-  pollTimer = setInterval(async () => {
-    if (key !== currentKey) return;
-    if (Date.now() > pollUntil){
-      stopPolling();
-      $("waitBox").style.display = "none";
-      $("waitText").textContent = "";
-      alert("Chưa nhận được tiền chuyển khoản. Nếu bạn đã chuyển, vui lòng báo nhân viên.");
-      return;
-    }
-    try {
-      const r = await fetch(CONFIG.APPS_SCRIPT_URL + "?action=status&code=" + encodeURIComponent(key) + "&t=" + Date.now());
-      const j = await r.json();
-      if (key === currentKey && j.status === "paid"){ stopPolling(); showDone("paid"); }
-    } catch (e) { /* thử lại ở lần sau */ }
-  }, 4000);
-}
-
 function showBill(){
-  stopPolling();
   const t = totals();
   currentCode = newCode();
   currentKey = currentCode.replace("-", "");
@@ -340,45 +364,77 @@ function showBill(){
     return `<div class="row"><div class="l">${q} x ${esc(n)}</div><div>${fmt(q * byName[n].price)}</div></div>`;
   }).join("");
   $("billTotal").textContent = fmt(t.sum);
+  // Bước 1: khách điền thông tin. Phần thanh toán chỉ hiện sau khi điền đủ.
+  $("paySection").style.display = "none";
+  $("btnContinue").style.display = "";
+  $("formErr").textContent = "";
+  setFormLocked(false);
+  $("billScreen").classList.add("show");
+  window.scrollTo(0, 0);
+}
+
+function continuePay(){
+  const err = validateForm();
+  $("formErr").textContent = err;
+  if (err) return;
+  const t = totals();
+  const memo = CONFIG.PAY_MEMO_PREFIX + currentKey;
+  setFormLocked(true);
+  $("btnContinue").style.display = "none";
+
+  $("piBank").textContent = CONFIG.PAY_LABEL;
+  $("piName").textContent = CONFIG.ACCOUNT_NAME;
+  $("piAcc").textContent = CONFIG.PAY_ACCOUNT;
+  $("piAmt").textContent = fmt(t.sum);
+  $("piAmtRaw").textContent = String(t.sum);
+  $("piMemo").textContent = memo;
+
+  // Nút mở thẳng app ngân hàng (deep link VietQR) với số tiền và nội dung điền sẵn
+  $("btnOpenApp").textContent = `Mở app ${CONFIG.PAY_LABEL} để chuyển khoản`;
+  $("btnOpenApp").href = `https://dl.vietqr.io/pay?app=${encodeURIComponent(CONFIG.PAY_APP)}`
+    + `&ba=${encodeURIComponent(CONFIG.PAY_ACCOUNT + "@" + CONFIG.PAY_APP)}&bn=${encodeURIComponent(CONFIG.PAY_LABEL)}`
+    + `&am=${t.sum}&tn=${encodeURIComponent(memo)}`;
+
   const qr = $("qrImg");
   qr.style.display = "";
   qr.onerror = () => { qr.style.display = "none"; };
   qr.src = `https://img.vietqr.io/image/${encodeURIComponent(CONFIG.PAY_BIN)}-${encodeURIComponent(CONFIG.PAY_ACCOUNT)}-compact2.png`
-    + `?amount=${t.sum}&addInfo=${encodeURIComponent(currentKey)}&accountName=${encodeURIComponent(CONFIG.ACCOUNT_NAME)}`;
-  $("bankText").textContent = `${CONFIG.PAY_LABEL} · ${CONFIG.ACCOUNT_NAME} · Số tiền: ${fmt(t.sum)} · Nội dung: ${currentKey}`;
-  $("billScreen").classList.add("show");
-  window.scrollTo(0, 0);
-  // Đăng ký đơn "chờ chuyển khoản" để hệ thống tự xác nhận khi có tiền
-  sendOrder("transfer").catch(() => {});
-  startPolling();
+    + `?amount=${t.sum}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(CONFIG.ACCOUNT_NAME)}`;
+  $("paySection").style.display = "block";
 }
 
-/* Khách nhập tên/ghi chú sau khi QR hiện: cập nhật lại đơn đang chờ */
-["custName","custPhone","custNote"].forEach(id => $(id).addEventListener("input", () => {
-  clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => { if (pollTimer) sendOrder("transfer").catch(() => {}); }, 900);
-}));
+async function copyText(txt, btn){
+  try { await navigator.clipboard.writeText(txt); }
+  catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch (e2) {}
+    document.body.removeChild(ta);
+  }
+  const old = btn.textContent; btn.textContent = "Đã chép ✓";
+  setTimeout(() => { btn.textContent = old; }, 1500);
+}
 
-async function payOffline(method){
-  const b1 = $("btnCash"), b2 = $("btnLater");
-  b1.disabled = b2.disabled = true;
-  stopPolling();
+document.querySelectorAll('input[name="fulfil"]').forEach(r => r.addEventListener("change", toggleAddr));
+
+async function submitOrder(method){
+  const btns = [$("btnPaid"), $("btnCash"), $("btnLater")];
+  btns.forEach(b => b.disabled = true);
   try {
     await sendOrder(method);
     showDone(method);
   } catch (e) {
     alert("Gửi đơn bị lỗi, vui lòng thử lại hoặc báo nhân viên.");
-    if (!pollTimer) startPolling();
   }
-  b1.disabled = b2.disabled = false;
+  btns.forEach(b => b.disabled = false);
 }
 
 function showDone(kind){
   const code = `<b>${esc(currentCode)}</b>`;
   const msg = {
-    paid:  `Quán đã nhận được tiền chuyển khoản của đơn ${code}.<br>Vui lòng chờ quán chuẩn bị món nhé.`,
-    cash:  `Đơn ${code} đã được gửi tới quán.<br>Vui lòng thanh toán <b>tiền mặt</b> cho quán khi nhận món.`,
-    later: `Đơn ${code} đã được gửi tới quán.<br>Bạn chọn <b>thanh toán sau</b>, vui lòng thanh toán cho quán khi nhận món.`
+    transfer: `Quán đã nhận thông báo chuyển khoản của đơn ${code}.<br>Quán sẽ kiểm tra tiền và chuẩn bị món cho bạn nhé.`,
+    cash:     `Đơn ${code} đã được gửi tới quán.<br>Vui lòng thanh toán <b>tiền mặt</b> cho quán khi nhận món.`,
+    later:    `Đơn ${code} đã được gửi tới quán.<br>Bạn chọn <b>thanh toán sau</b>, vui lòng thanh toán cho quán khi nhận món.`
   }[kind];
   $("doneMsg").innerHTML = msg;
   $("billScreen").classList.remove("show");
@@ -386,10 +442,11 @@ function showDone(kind){
 }
 
 function resetAll(){
-  stopPolling();
   Object.keys(cart).forEach(n => delete cart[n]);
   flat.forEach((it, id) => showQty(id));
-  ["custName","custPhone","custNote"].forEach(i => $(i).value = "");
+  ["custName","custPhone","custAddr","custNote"].forEach(i => $(i).value = "");
+  document.querySelector('input[name="fulfil"][value="pickup"]').checked = true;
+  toggleAddr();
   updateBar();
   $("doneScreen").classList.remove("show");
   window.scrollTo(0, 0);
@@ -400,11 +457,37 @@ $("menu").addEventListener("click", e => {
   if (b) changeQty(+b.dataset.id, +b.dataset.d);
 });
 $("btnOrder").addEventListener("click", showBill);
-$("btnBack").addEventListener("click", () => { stopPolling(); $("billScreen").classList.remove("show"); });
-$("btnCash").addEventListener("click", () => payOffline("cash"));
-$("btnLater").addEventListener("click", () => payOffline("later"));
+$("btnContinue").addEventListener("click", continuePay);
+$("btnBack").addEventListener("click", () => $("billScreen").classList.remove("show"));
+$("btnPaid").addEventListener("click", () => submitOrder("transfer"));
+$("btnCash").addEventListener("click", () => submitOrder("cash"));
+$("btnLater").addEventListener("click", () => submitOrder("later"));
+document.addEventListener("click", e => { const b = e.target.closest("button[data-copy]"); if (b) copyText($(b.dataset.copy).textContent, b); });
 $("btnNew").addEventListener("click", resetAll);
 renderMenu(menuList());
+
+/* Trang kiểm tra cho chủ quán: mở link web kèm ?kiemtra  (ví dụ .../ryhouseoppamenu1/?kiemtra) */
+(async function(){
+  if (!/kiemtra/.test(location.search)) return;
+  const box = $("diag");
+  box.style.display = "block";
+  const line = (ok, t) => `<div><b class="${ok ? "good" : "bad"}">${ok ? "✔" : "✘"}</b> ${t}</div>`;
+  let html = `<b>Kiểm tra hệ thống</b>` +
+    line(true, `Trang web bản <b>${CONFIG.PAGE_VERSION}</b> · nhận tiền: <b>${esc(CONFIG.PAY_LABEL)}</b> ${esc(CONFIG.PAY_ACCOUNT)}`);
+  box.innerHTML = html + "<div>Đang kiểm tra Apps Script...</div>";
+  try {
+    const r = await fetch(CONFIG.APPS_SCRIPT_URL + "?action=version&t=" + Date.now());
+    const j = await r.json();
+    if (!j.version) throw new Error("no version");
+    const same = j.version === CONFIG.PAGE_VERSION;
+    html += line(same, same ? `Apps Script đúng bản mới <b>${esc(j.version)}</b>` : `Apps Script đang là bản <b>${esc(j.version)}</b>, khác bản trang web. Hãy dán lại code và triển khai Phiên bản mới.`);
+    html += line(!!j.telegram, j.telegram ? "Telegram đã được cài đặt." : "Telegram <b>chưa cài</b> (không bắt buộc).");
+  } catch (e) {
+    html += line(false, "<b>Apps Script chưa phải bản mới</b> hoặc chưa triển khai Phiên bản mới (đang chạy code cũ). Hãy dán lại file .gs mới rồi Triển khai → Quản lý các bản triển khai → Chỉnh sửa → Phiên bản mới.");
+  }
+  box.innerHTML = html + `<button class="btn alt" id="diagClose">Đóng</button>`;
+  $("diagClose").addEventListener("click", () => box.style.display = "none");
+})();
 </script>
 </body>
 </html>
