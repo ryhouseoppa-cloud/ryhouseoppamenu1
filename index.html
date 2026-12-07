@@ -168,6 +168,7 @@ const CONFIG = {
   PAY_MEMO_PREFIX: "",         // tiền tố nội dung chuyển khoản (để trống)
   APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycby_eMetehq4jzljgsO1npowcGsZjYB9t6VGd5MDVs95gO6nxPSL6OE8LLj7HP9hWI7-/exec",
   SECRET: "dANGHUAN9258@",
+  FIREBASE_DB: "https://ryorder-6a49f-default-rtdb.asia-southeast1.firebasedatabase.app",
   PAGE_VERSION: "2026-12-07-mail58-a"
 };
 
@@ -181,11 +182,11 @@ const CONFIG = {
    Nhớ giữ dấu phẩy ở cuối mỗi dòng (trừ dòng cuối của mỗi nhóm). */
 const MENU = [
   ["Cơm gà viên", [
-    ["Cơm Gà Mắm Tỏi (Gà Viên Rán)", 30000],
+    ["Cơm Gà Viên Nấm Tỏi (Gà Viên Rán)", 20000],
     ["Cơm Gà Viên Bơ Tỏi (Gà Viên Rán)", 30000],
     ["Cơm Gà Viên Sốt Kem", 30000],
     ["Cơm Gà Viên Nấm Sốt Cay Hàn Quốc (Vị Gochujang)", 30000],
-    ["Cơm Gà Viên Rán Sốt Hồng (Chua Ngọt BBQ)", 30000],
+    ["Cơm Gà Viên Rán Sốt Hành Hồng (Chua Ngọt BBQ)", 30000],
     ["Cơm Gà Sốt Teriyaki (Sốt Nhật)", 30000],
     ["Cơm Gà Viên Sốt Cay Xủ Xù Kù", 30000],
     ["Cơm Gà Viên Tươi Sốt Tiêu", 30000]
@@ -203,8 +204,8 @@ const MENU = [
     ["Bánh Gạo Gà Viên Sốt Tương Ngọt", 35000],
     ["Tokpokki Gà Sốt Bơ Tỏi", 35000],
     ["Tokbokki Gà Sốt Cay Ryhouse (10tok/6ga)", 35000],
-    ["Tok Chiên + Gà Viên Lắc Phomai ", 35000],
-    ["Tokbokki Gà Phomai ", 35000],
+    ["Tok Chiên + Gà Viên Lắc Phomai (6ga14tok)", 35000],
+    ["Tokbokki Gà Phomai (16tok 7ga)", 36000],
     ["Tokbokki Gà Viên 2 Vị Sốt Kem và Sốt Hàn", 55000],
     ["Ăn Vặt Tokbokki 2 Vị Sốt Bơ Tỏi + Sốt Hàn Chua Cay", 55000],
     ["Ăn Vặt Tokbokki 2 Vị Sốt Kem + Sốt Tương Cà Chua Ngọt", 55000]
@@ -222,7 +223,7 @@ const MENU = [
     ["Mì Trộn Gojuchang Rong Biển Kimchi Ớpla Gà Viên", 45000]
   ]],
   ["Gà viên ăn vặt", [
-    ["Gà Viên Tươi Lắc Phomai 12V", 40000],
+    ["Gà Viên Tươi Lắc Phomai 12V", 0],
     ["Gà Viên Sốt Tương Teriyaki", 35000],
     ["Ăn Vặt Gà Viên Tươi Sốt Kem Mayo", 35000],
     ["Gà Viên Tươi Sốt Bơ Tỏi", 35000],
@@ -231,7 +232,7 @@ const MENU = [
     ["Combo Gà Viên 6 Vị 30 Viên + 1 Hồng Trà + Kimchi dưa xả lách", 100000]
   ]],
   ["Xúc xích / Khoai tây", [
-    ["Xúc Xích Chiên 2 Cây", 25000],
+    ["Xúc Xích Chiên 2 Cây", 20000],
     ["Khoai Tây Chiên Lắc Phomai", 25000],
     ["Khoai Tây Chiên chấm sốt kem cà", 25000]
   ]],
@@ -421,6 +422,7 @@ function buildReceiptPng(order){
 async function sendOrder(method){
   if (!CONFIG.APPS_SCRIPT_URL) throw new Error("Chưa cấu hình Apps Script URL.");
   const payload = orderPayload(method);
+  await pushToPrinter(payload);
   await fetch(CONFIG.APPS_SCRIPT_URL, {
     method: "POST", mode: "no-cors",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -429,6 +431,35 @@ async function sendOrder(method){
   const result = await pollOrderStatus(currentKey);
   if (!result.emailSent) throw new Error(result.emailError || "Gmail chưa xác nhận gửi được đơn. Vui lòng liên hệ quán kiểm tra trước khi đặt lại.");
   return result;
+}
+
+/* Ghi đơn lên Firebase để máy in tự in. Dùng PUT theo mã đơn nên gửi lại không bị trùng. Lỗi ở đây không chặn việc gửi email. */
+async function pushToPrinter(p){
+  try {
+    const statusMap = {
+      transfer: "KHÁCH BÁO ĐÃ CHUYỂN KHOẢN - CẦN KIỂM TRA",
+      cash: "THANH TOÁN TIỀN MẶT",
+      later: "THANH TOÁN SAU"
+    };
+    const order = {
+      code: p.code,
+      timeText: p.time,
+      customer: p.customer,
+      phone: p.phone,
+      delivery: p.fulfil === "delivery" ? "Giao: " + p.address : "Khách nhận tại quán",
+      note: p.note || "",
+      items: p.items,
+      total: p.total,
+      status: statusMap[p.method] || "",
+      printed: false,
+      createdAt: Date.now()
+    };
+    await fetch(CONFIG.FIREBASE_DB + "/orders/" + encodeURIComponent(currentKey) + ".json", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(order)
+    });
+  } catch (e) { console.warn("Không ghi được đơn lên Firebase", e); }
 }
 
 function pollOrderStatus(code){
