@@ -131,12 +131,24 @@
   </div>
 </div>
 
-<!-- Màn hình thành công -->
+<!-- Màn hình xác nhận đơn hàng -->
 <div class="overlay" id="doneScreen">
-  <div class="panel success">
-    <div class="tick">✅</div>
-    <h2>Cảm ơn bạn!</h2>
-    <p id="doneMsg"></p>
+  <div class="panel">
+    <div class="success" style="padding-top:24px">
+      <div class="tick">✅</div>
+      <h2>Đã gửi đơn hàng!</h2>
+      <p id="doneMsg"></p>
+    </div>
+    <div class="bill" style="margin-top:14px">
+      <div class="row" style="border:none"><b>HÓA ĐƠN XÁC NHẬN</b><b id="doneOrderCode"></b></div>
+      <div id="doneCustomer" style="font-size:13px;line-height:1.6;padding:4px 0 8px"></div>
+      <div id="doneBillRows"></div>
+      <div class="total"><span>TỔNG CỘNG</span><span id="doneBillTotal"></span></div>
+    </div>
+    <div class="notice" style="margin-top:14px">
+      <b>⏱ Thời gian dự kiến hoàn thành: khoảng 10 phút</b><br>
+      Thời gian có thể thay đổi tùy lượng đơn tại quán. Ry House OPPA sẽ kiểm tra thanh toán và chuẩn bị món cho bạn.
+    </div>
     <button class="btn" id="btnNew">Đặt đơn mới</button>
   </div>
 </div>
@@ -156,7 +168,7 @@ const CONFIG = {
   PAY_MEMO_PREFIX: "",         // tiền tố nội dung chuyển khoản (để trống)
   APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzJhHZTU67a3YQpT2eA_-X2FCDmGsytOvB9WYzcrTLJW38hoqgqsEuTaRpUZTm5Qyjd5w/exec",
   SECRET: "dANGHUAN9258@",
-  PAGE_VERSION: "2026-12-07-d"
+  PAGE_VERSION: "2026-12-07-e"
 };
 
 /* ================== MENU - BẠN SỬA GIÁ Ở ĐÂY ==================
@@ -346,11 +358,61 @@ function orderPayload(method){
 }
 
 async function sendOrder(method){
-  if (!CONFIG.APPS_SCRIPT_URL) throw new Error("no url");
+  if (!CONFIG.APPS_SCRIPT_URL) throw new Error("Chưa cấu hình Apps Script URL.");
+  // Apps Script không cho trình duyệt đọc trực tiếp phản hồi POST cross-origin.
+  // Gửi POST dạng text/plain rồi hỏi trạng thái bằng JSONP.
   await fetch(CONFIG.APPS_SCRIPT_URL, {
     method: "POST", mode: "no-cors",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify(orderPayload(method))
+  });
+  const result = await pollOrderStatus(currentKey);
+  if (!result.ok) {
+    const details = [];
+    if (!result.email) details.push("Gmail: " + (result.emailError || "chưa gửi được"));
+    if (!result.telegram) details.push("Telegram: " + (result.telegramError || "chưa gửi được"));
+    throw new Error("Đơn chưa gửi đủ đến quán. " + details.join(" | "));
+  }
+  return result;
+}
+
+function pollOrderStatus(code){
+  return new Promise((resolve, reject) => {
+    let finished = false, attempts = 0;
+    const callbackName = "__ryOrderStatus_" + Date.now();
+    const cleanup = () => {
+      finished = true;
+      try { delete window[callbackName]; } catch(e) { window[callbackName] = undefined; }
+      if (script.parentNode) script.parentNode.removeChild(script);
+    };
+    const script = document.createElement("script");
+    window[callbackName] = data => {
+      if (data && data.pending) return; // POST có thể đang được Apps Script xử lý
+      cleanup();
+      if (data && (data.email || data.telegram || data.error === undefined)) resolve(data);
+      else if (data && data.error) reject(new Error("Không tìm thấy đơn trên máy chủ: " + data.error));
+      else reject(new Error("Máy chủ chưa ghi nhận được đơn. Vui lòng thử lại."));
+    };
+    const check = () => {
+      if (finished) return;
+      attempts++;
+      script.src = CONFIG.APPS_SCRIPT_URL + "?action=status&code=" +
+        encodeURIComponent(code) + "&callback=" + callbackName + "&t=" + Date.now();
+      if (attempts >= 12) {
+        cleanup();
+        reject(new Error("Quá thời gian chờ máy chủ. Vui lòng kiểm tra lại đơn trước khi gửi lại."));
+      }
+    };
+    script.onerror = () => {
+      if (attempts >= 12) { cleanup(); reject(new Error("Không kiểm tra được trạng thái máy chủ.")); }
+    };
+    document.head.appendChild(script);
+    const tick = () => {
+      if (finished) return;
+      check();
+      if (!finished && attempts < 12) setTimeout(tick, 900);
+    };
+    tick();
   });
 }
 
@@ -424,7 +486,8 @@ async function submitOrder(method){
     await sendOrder(method);
     showDone(method);
   } catch (e) {
-    alert("Gửi đơn bị lỗi, vui lòng thử lại hoặc báo nhân viên.");
+    alert((e && e.message ? e.message : "Gửi đơn bị lỗi.") +
+      "\\nBạn hãy báo nhân viên kiểm tra trước khi tạo đơn mới để tránh trùng đơn.");
   }
   btns.forEach(b => b.disabled = false);
 }
@@ -432,13 +495,28 @@ async function submitOrder(method){
 function showDone(kind){
   const code = `<b>${esc(currentCode)}</b>`;
   const msg = {
-    transfer: `Quán đã nhận thông báo chuyển khoản của đơn ${code}.<br>Quán sẽ kiểm tra tiền và chuẩn bị món cho bạn nhé.`,
+    transfer: `Quán đã nhận thông báo chuyển khoản của đơn ${code}.<br>Quán sẽ kiểm tra giao dịch và chuẩn bị món cho bạn nhé.`,
     cash:     `Đơn ${code} đã được gửi tới quán.<br>Vui lòng thanh toán <b>tiền mặt</b> cho quán khi nhận món.`,
     later:    `Đơn ${code} đã được gửi tới quán.<br>Bạn chọn <b>thanh toán sau</b>, vui lòng thanh toán cho quán khi nhận món.`
   }[kind];
   $("doneMsg").innerHTML = msg;
+  $("doneOrderCode").textContent = currentCode;
+  const fulfilText = fulfil() === "delivery" ? "Giao tới địa chỉ: " + $("custAddr").value.trim() : "Nhận tại quán";
+  const customerLines = [
+    "Khách hàng: " + esc($("custName").value.trim()),
+    "Điện thoại: " + esc($("custPhone").value.trim()),
+    esc(fulfilText),
+    $("custNote").value.trim() ? "Ghi chú: " + esc($("custNote").value.trim()) : ""
+  ].filter(Boolean);
+  $("doneCustomer").innerHTML = customerLines.join("<br>");
+  $("doneBillRows").innerHTML = Object.keys(cart).map(n => {
+    const q = cart[n];
+    return `<div class="row"><div class="l">${q} x ${esc(n)}</div><div>${fmt(q * byName[n].price)}</div></div>`;
+  }).join("");
+  $("doneBillTotal").textContent = fmt(totals().sum);
   $("billScreen").classList.remove("show");
   $("doneScreen").classList.add("show");
+  window.scrollTo(0, 0);
 }
 
 function resetAll(){
