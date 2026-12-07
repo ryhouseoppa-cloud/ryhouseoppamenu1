@@ -7,6 +7,7 @@
 <style>
   :root { --cam:#f58220; --nau:#5a2d0c; --nen:#fff7ee; --xam:#8a7a6d; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { max-width:100%; overflow-x:hidden; }
   body { margin:0; font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:var(--nen); color:#2b1a0e; padding-bottom:90px; }
   header { background:var(--cam); color:#fff; text-align:center; padding:16px 12px; position:sticky; top:0; z-index:5; }
   header h1 { margin:0; font-size:20px; letter-spacing:.5px; }
@@ -46,12 +47,14 @@
   .spin { width:16px; height:16px; border:3px solid #ddc9b4; border-top-color:var(--cam); border-radius:50%; animation:sp 1s linear infinite; flex:none; }
   @keyframes sp { to { transform:rotate(360deg); } }
   .notice { background:#fff3d6; border:1px solid #f0d28a; border-radius:10px; padding:10px 12px; font-size:13px; line-height:1.45; margin:10px 0 14px; color:#5a3d00; }
-  input[type=text], input[type=tel] { width:100%; padding:11px; border:1px solid #ddc9b4; border-radius:10px; font-size:15px; margin-top:8px; }
+  input[type=text], input[type=tel] { width:100%; padding:11px; border:1px solid #ddc9b4; border-radius:10px; font-size:16px; margin-top:8px; }
   .seg { display:flex; gap:8px; margin-top:10px; }
   .seg label { flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:11px 6px; background:#fff; border:1px solid #ddc9b4; border-radius:10px; font-size:14px; font-weight:600; color:var(--nau); }
   .seg input { margin:0; accent-color:var(--cam); }
   .err { color:#c0392b; font-size:13px; font-weight:600; margin-top:8px; min-height:0; }
   input:disabled { background:#f5efe8; color:#6b5a4b; }
+  #diag { position:fixed; left:8px; right:8px; top:8px; z-index:50; background:#fff; border:2px solid var(--nau); border-radius:12px; padding:12px; font-size:13px; line-height:1.5; box-shadow:0 4px 18px rgba(0,0,0,.25); display:none; }
+  #diag b.bad { color:#c0392b; } #diag b.good { color:#1e9e4a; }
   .success { text-align:center; padding-top:60px; }
   .success .tick { font-size:64px; }
 </style>
@@ -119,6 +122,8 @@
   </div>
 </div>
 
+<div id="diag"></div>
+
 <script>
 /* ================== CẤU HÌNH ==================
    Muốn đổi tài khoản nhận tiền, sửa các dòng PAY_* và ACCOUNT_NAME bên dưới. */
@@ -128,9 +133,11 @@ const CONFIG = {
   PAY_BIN: "970423",
   PAY_ACCOUNT: "10005883682",
   ACCOUNT_NAME: "LUONG VAN BAO",
+  PAY_MEMO_PREFIX: "TKPRY ",   // SePay yêu cầu nội dung chuyển khoản bắt đầu bằng TKPRY (tài khoản định danh VA)
   APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzJhHZTU67a3YQpT2eA_-X2FCDmGsytOvB9WYzcrTLJW38hoqgqsEuTaRpUZTm5Qyjd5w/exec",
   SECRET: "dANGHUAN9258@",
-  WAIT_MINUTES: 10          // Chờ tiền chuyển khoản tối đa bao nhiêu phút
+  WAIT_MINUTES: 10,         // Chờ tiền chuyển khoản tối đa bao nhiêu phút
+  PAGE_VERSION: "2026-12-07-c"
 };
 
 /* ================== MENU - BẠN SỬA GIÁ Ở ĐÂY ==================
@@ -387,8 +394,8 @@ function continuePay(){
   qr.style.display = "";
   qr.onerror = () => { qr.style.display = "none"; };
   qr.src = `https://img.vietqr.io/image/${encodeURIComponent(CONFIG.PAY_BIN)}-${encodeURIComponent(CONFIG.PAY_ACCOUNT)}-compact2.png`
-    + `?amount=${t.sum}&addInfo=${encodeURIComponent(currentKey)}&accountName=${encodeURIComponent(CONFIG.ACCOUNT_NAME)}`;
-  $("bankText").textContent = `${CONFIG.PAY_LABEL} · ${CONFIG.ACCOUNT_NAME} · Số tiền: ${fmt(t.sum)} · Nội dung: ${currentKey}`;
+    + `?amount=${t.sum}&addInfo=${encodeURIComponent(CONFIG.PAY_MEMO_PREFIX + currentKey)}&accountName=${encodeURIComponent(CONFIG.ACCOUNT_NAME)}`;
+  $("bankText").textContent = `${CONFIG.PAY_LABEL} · ${CONFIG.ACCOUNT_NAME} · Số tiền: ${fmt(t.sum)} · Nội dung: ${CONFIG.PAY_MEMO_PREFIX + currentKey}`;
   $("paySection").style.display = "block";
   // Đăng ký đơn "chờ chuyển khoản" để hệ thống tự xác nhận khi có tiền
   sendOrder("transfer").catch(() => {});
@@ -446,6 +453,34 @@ $("btnCash").addEventListener("click", () => payOffline("cash"));
 $("btnLater").addEventListener("click", () => payOffline("later"));
 $("btnNew").addEventListener("click", resetAll);
 renderMenu(menuList());
+
+/* Trang kiểm tra cho chủ quán: mở link web kèm ?kiemtra  (ví dụ .../ryhouseoppamenu1/?kiemtra) */
+(async function(){
+  if (!/kiemtra/.test(location.search)) return;
+  const box = $("diag");
+  box.style.display = "block";
+  const line = (ok, t) => `<div><b class="${ok ? "good" : "bad"}">${ok ? "✔" : "✘"}</b> ${t}</div>`;
+  let html = `<b>Kiểm tra hệ thống</b>` +
+    line(true, `Trang web bản <b>${CONFIG.PAGE_VERSION}</b> · nhận tiền: <b>${esc(CONFIG.PAY_LABEL)}</b> ${esc(CONFIG.PAY_ACCOUNT)}`);
+  box.innerHTML = html + "<div>Đang kiểm tra Apps Script...</div>";
+  try {
+    const r = await fetch(CONFIG.APPS_SCRIPT_URL + "?action=version&t=" + Date.now());
+    const j = await r.json();
+    if (!j.version) throw new Error("no version");
+    const same = j.version === CONFIG.PAGE_VERSION;
+    html += line(same, same ? `Apps Script đúng bản mới <b>${esc(j.version)}</b>` : `Apps Script đang là bản <b>${esc(j.version)}</b>, khác bản trang web. Hãy dán lại code và triển khai Phiên bản mới.`);
+    if (j.lastHook){
+      const t = new Date(j.lastHook.t).toLocaleString("vi-VN");
+      html += line(/^OK/.test(j.lastHook.r), `SePay gửi gần nhất lúc <b>${t}</b>: ${esc(j.lastHook.r)}`);
+    } else {
+      html += line(false, "SePay <b>chưa gửi tín hiệu nào</b> về Apps Script (kiểm tra lại link webhook trong SePay).");
+    }
+  } catch (e) {
+    html += line(false, "<b>Apps Script chưa phải bản mới</b> hoặc chưa triển khai Phiên bản mới (đang chạy code cũ). Hãy dán lại file .gs mới rồi Triển khai → Quản lý các bản triển khai → Chỉnh sửa → Phiên bản mới.");
+  }
+  box.innerHTML = html + `<button class="btn alt" id="diagClose">Đóng</button>`;
+  $("diagClose").addEventListener("click", () => box.style.display = "none");
+})();
 </script>
 </body>
 </html>
