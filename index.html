@@ -168,7 +168,7 @@ const CONFIG = {
   PAY_MEMO_PREFIX: "",         // tiền tố nội dung chuyển khoản (để trống)
   APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzJhHZTU67a3YQpT2eA_-X2FCDmGsytOvB9WYzcrTLJW38hoqgqsEuTaRpUZTm5Qyjd5w/exec",
   SECRET: "dANGHUAN9258@",
-  PAGE_VERSION: "2026-12-07-e"
+  PAGE_VERSION: "2026-12-07-mail58-a"
 };
 
 /* ================== MENU - BẠN SỬA GIÁ Ở ĐÂY ==================
@@ -341,78 +341,135 @@ function validateForm(){
 
 function orderPayload(method){
   const t = totals();
-  return {
+  const data = {
     secret: CONFIG.SECRET,
-    method: method,                       // transfer | cash | later
+    method: method,
     shop: CONFIG.SHOP_NAME,
     code: currentCode,
     time: new Date().toLocaleString("vi-VN"),
     customer: $("custName").value.trim(),
     phone: $("custPhone").value.trim(),
-    fulfil: fulfil(),                     // pickup | delivery
+    fulfil: fulfil(),
     address: fulfil() === "delivery" ? $("custAddr").value.trim() : "",
     note: $("custNote").value.trim(),
     items: Object.keys(cart).map(n => ({ name: n, qty: cart[n], price: byName[n].price })),
     total: t.sum
   };
+  data.receiptPngBase64 = buildReceiptPng(data);
+  return data;
+}
+
+// Vẽ hóa đơn PNG ngang 58mm ngay trên trình duyệt để đính kèm email.
+function buildReceiptPng(order){
+  const width = 456; // xấp xỉ 58mm ở 200dpi
+  const pad = 22;
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  const lineH = 25;
+  const itemLines = [];
+  ctx.font = "18px Arial";
+  function wrap(text, maxWidth){
+    const words = String(text).split(/\s+/);
+    const lines = []; let line = "";
+    words.forEach(word => {
+      const test = line ? line + " " + word : word;
+      if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = word; }
+      else line = test;
+    });
+    if (line) lines.push(line);
+    return lines;
+  }
+  order.items.forEach(it => {
+    wrap(it.name, width - pad*2).forEach(line => itemLines.push({text:line, bold:true}));
+    itemLines.push({text:`${it.qty} x ${Number(it.price).toLocaleString("vi-VN")}đ`, right:`${(it.qty*it.price).toLocaleString("vi-VN")}đ`});
+  });
+  const customerLines = [
+    `Mã đơn: ${order.code}`,
+    `Thời gian: ${order.time}`,
+    `Khách: ${order.customer}`,
+    `SĐT: ${order.phone}`,
+    order.fulfil === "delivery" ? `Giao: ${order.address}` : "Nhận tại quán",
+    order.note ? `Ghi chú: ${order.note}` : ""
+  ].filter(Boolean).flatMap(s => wrap(s, width-pad*2));
+  const height = 245 + customerLines.length*lineH + itemLines.length*lineH + (order.fulfil === "delivery" ? 15 : 0);
+  canvas.width = width; canvas.height = height;
+  ctx.fillStyle = "#fff"; ctx.fillRect(0,0,width,height);
+  ctx.fillStyle = "#111"; ctx.textAlign = "center";
+  let y = 34;
+  ctx.font = "bold 25px Arial"; ctx.fillText(order.shop || "Ry House OPPA", width/2, y); y += 31;
+  ctx.font = "bold 20px Arial"; ctx.fillText("HÓA ĐƠN ĐẶT MÓN", width/2, y); y += 18;
+  ctx.strokeStyle = "#222"; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(width-pad,y); ctx.stroke(); ctx.setLineDash([]); y += 25;
+  ctx.textAlign = "left"; ctx.font = "18px Arial";
+  customerLines.forEach(line => { ctx.fillText(line, pad, y); y += lineH; });
+  ctx.beginPath(); ctx.setLineDash([5,4]); ctx.moveTo(pad,y); ctx.lineTo(width-pad,y); ctx.stroke(); ctx.setLineDash([]); y += 22;
+  itemLines.forEach(row => {
+    ctx.font = row.bold ? "bold 18px Arial" : "18px Arial";
+    if (row.right) {
+      ctx.fillText(row.text, pad, y);
+      ctx.textAlign = "right"; ctx.fillText(row.right, width-pad, y); ctx.textAlign = "left";
+    } else ctx.fillText(row.text, pad, y);
+    y += lineH;
+  });
+  ctx.beginPath(); ctx.setLineDash([5,4]); ctx.moveTo(pad,y); ctx.lineTo(width-pad,y); ctx.stroke(); ctx.setLineDash([]); y += 31;
+  ctx.font = "bold 22px Arial"; ctx.fillText("TỔNG CỘNG", pad, y);
+  ctx.textAlign = "right"; ctx.fillText(Number(order.total).toLocaleString("vi-VN")+"đ", width-pad, y); ctx.textAlign = "center"; y += 38;
+  ctx.font = "bold 18px Arial"; ctx.fillText("DỰ KIẾN HOÀN THÀNH: KHOẢNG 10 PHÚT", width/2, y); y += 30;
+  ctx.font = "17px Arial"; ctx.fillText("Cảm ơn quý khách!", width/2, y);
+  return canvas.toDataURL("image/png").split(",")[1];
 }
 
 async function sendOrder(method){
   if (!CONFIG.APPS_SCRIPT_URL) throw new Error("Chưa cấu hình Apps Script URL.");
-  // Apps Script không cho trình duyệt đọc trực tiếp phản hồi POST cross-origin.
-  // Gửi POST dạng text/plain rồi hỏi trạng thái bằng JSONP.
+  const payload = orderPayload(method);
   await fetch(CONFIG.APPS_SCRIPT_URL, {
     method: "POST", mode: "no-cors",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(orderPayload(method))
+    body: JSON.stringify(payload)
   });
   const result = await pollOrderStatus(currentKey);
-  if (!result.ok) {
-    const details = [];
-    if (!result.email) details.push("Gmail: " + (result.emailError || "chưa gửi được"));
-    if (!result.telegram) details.push("Telegram: " + (result.telegramError || "chưa gửi được"));
-    throw new Error("Đơn chưa gửi đủ đến quán. " + details.join(" | "));
-  }
+  if (!result.emailSent) throw new Error(result.emailError || "Gmail chưa xác nhận gửi được đơn. Vui lòng liên hệ quán kiểm tra trước khi đặt lại.");
   return result;
 }
 
 function pollOrderStatus(code){
   return new Promise((resolve, reject) => {
-    let finished = false, attempts = 0;
-    const callbackName = "__ryOrderStatus_" + Date.now();
+    let attempts = 0, finished = false, activeScript = null, timerId = null;
+    const callbackName = "__ryMailStatus_" + Date.now();
     const cleanup = () => {
       finished = true;
+      if (timerId) clearTimeout(timerId);
       try { delete window[callbackName]; } catch(e) { window[callbackName] = undefined; }
-      if (script.parentNode) script.parentNode.removeChild(script);
+      if (activeScript && activeScript.parentNode) activeScript.parentNode.removeChild(activeScript);
     };
-    const script = document.createElement("script");
     window[callbackName] = data => {
-      if (data && data.pending) return; // POST có thể đang được Apps Script xử lý
+      if (!data || data.pending) {
+        if (activeScript && activeScript.parentNode) activeScript.parentNode.removeChild(activeScript);
+        activeScript = null;
+        if (!finished) timerId = setTimeout(check, 900);
+        return;
+      }
       cleanup();
-      if (data && (data.email || data.telegram || data.error === undefined)) resolve(data);
-      else if (data && data.error) reject(new Error("Không tìm thấy đơn trên máy chủ: " + data.error));
-      else reject(new Error("Máy chủ chưa ghi nhận được đơn. Vui lòng thử lại."));
+      if (data.emailSent) resolve(data);
+      else reject(new Error(data.emailError || data.error || "Không gửi được email hóa đơn."));
     };
-    const check = () => {
+    function check(){
       if (finished) return;
       attempts++;
-      script.src = CONFIG.APPS_SCRIPT_URL + "?action=status&code=" +
-        encodeURIComponent(code) + "&callback=" + callbackName + "&t=" + Date.now();
-      if (attempts >= 12) {
+      if (attempts > 15) {
         cleanup();
-        reject(new Error("Quá thời gian chờ máy chủ. Vui lòng kiểm tra lại đơn trước khi gửi lại."));
+        reject(new Error("Quá thời gian chờ Gmail. Hãy kiểm tra hộp thư trước khi gửi lại đơn."));
+        return;
       }
-    };
-    script.onerror = () => {
-      if (attempts >= 12) { cleanup(); reject(new Error("Không kiểm tra được trạng thái máy chủ.")); }
-    };
-    document.head.appendChild(script);
-    const tick = () => {
-      if (finished) return;
-      check();
-      if (!finished && attempts < 12) setTimeout(tick, 900);
-    };
-    tick();
+      activeScript = document.createElement("script");
+      activeScript.src = CONFIG.APPS_SCRIPT_URL + "?action=status&code=" + encodeURIComponent(code) + "&callback=" + callbackName + "&t=" + Date.now();
+      activeScript.onerror = () => {
+        if (activeScript && activeScript.parentNode) activeScript.parentNode.removeChild(activeScript);
+        activeScript = null;
+        if (!finished) timerId = setTimeout(check, 900);
+      };
+      document.head.appendChild(activeScript);
+    }
+    check();
   });
 }
 
@@ -486,8 +543,7 @@ async function submitOrder(method){
     await sendOrder(method);
     showDone(method);
   } catch (e) {
-    alert((e && e.message ? e.message : "Gửi đơn bị lỗi.") +
-      "\\nBạn hãy báo nhân viên kiểm tra trước khi tạo đơn mới để tránh trùng đơn.");
+    alert("Gửi đơn bị lỗi, vui lòng thử lại hoặc báo nhân viên.");
   }
   btns.forEach(b => b.disabled = false);
 }
@@ -495,9 +551,9 @@ async function submitOrder(method){
 function showDone(kind){
   const code = `<b>${esc(currentCode)}</b>`;
   const msg = {
-    transfer: `Quán đã nhận thông báo chuyển khoản của đơn ${code}.<br>Quán sẽ kiểm tra giao dịch và chuẩn bị món cho bạn nhé.`,
-    cash:     `Đơn ${code} đã được gửi tới quán.<br>Vui lòng thanh toán <b>tiền mặt</b> cho quán khi nhận món.`,
-    later:    `Đơn ${code} đã được gửi tới quán.<br>Bạn chọn <b>thanh toán sau</b>, vui lòng thanh toán cho quán khi nhận món.`
+    transfer: `Quán đã nhận thông báo chuyển khoản của đơn ${code}. Quán sẽ kiểm tra giao dịch và chuẩn bị món nhé.`,
+    cash: `Đơn ${code} đã được gửi tới quán. Vui lòng thanh toán tiền mặt khi nhận món.`,
+    later: `Đơn ${code} đã được gửi tới quán. Bạn chọn thanh toán sau, vui lòng thanh toán khi nhận món.`
   }[kind];
   $("doneMsg").innerHTML = msg;
   $("doneOrderCode").textContent = currentCode;
@@ -559,9 +615,9 @@ renderMenu(menuList());
     if (!j.version) throw new Error("no version");
     const same = j.version === CONFIG.PAGE_VERSION;
     html += line(same, same ? `Apps Script đúng bản mới <b>${esc(j.version)}</b>` : `Apps Script đang là bản <b>${esc(j.version)}</b>, khác bản trang web. Hãy dán lại code và triển khai Phiên bản mới.`);
-    html += line(!!j.telegram, j.telegram ? "Telegram đã được cài đặt." : "Telegram <b>chưa cài</b> (không bắt buộc).");
+    html += line(j.emailOnly === true, "Chế độ gửi đơn chỉ qua Gmail.");
   } catch (e) {
-    html += line(false, "<b>Apps Script chưa phải bản mới</b> hoặc chưa triển khai Phiên bản mới (đang chạy code cũ). Hãy dán lại file .gs mới rồi Triển khai → Quản lý các bản triển khai → Chỉnh sửa → Phiên bản mới.");
+    html += line(false, "<b>Apps Script chưa phải bản mới</b> hoặc chưa triển khai Phiên bản mới. Hãy dán lại file .gs mới rồi Triển khai → Quản lý các bản triển khai → Chỉnh sửa → Phiên bản mới.");
   }
   box.innerHTML = html + `<button class="btn alt" id="diagClose">Đóng</button>`;
   $("diagClose").addEventListener("click", () => box.style.display = "none");
