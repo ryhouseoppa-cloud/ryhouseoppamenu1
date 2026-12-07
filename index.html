@@ -47,6 +47,11 @@
   @keyframes sp { to { transform:rotate(360deg); } }
   .notice { background:#fff3d6; border:1px solid #f0d28a; border-radius:10px; padding:10px 12px; font-size:13px; line-height:1.45; margin:10px 0 14px; color:#5a3d00; }
   input[type=text], input[type=tel] { width:100%; padding:11px; border:1px solid #ddc9b4; border-radius:10px; font-size:15px; margin-top:8px; }
+  .seg { display:flex; gap:8px; margin-top:10px; }
+  .seg label { flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:11px 6px; background:#fff; border:1px solid #ddc9b4; border-radius:10px; font-size:14px; font-weight:600; color:var(--nau); }
+  .seg input { margin:0; accent-color:var(--cam); }
+  .err { color:#c0392b; font-size:13px; font-weight:600; margin-top:8px; min-height:0; }
+  input:disabled { background:#f5efe8; color:#6b5a4b; }
   .success { text-align:center; padding-top:60px; }
   .success .tick { font-size:64px; }
 </style>
@@ -73,25 +78,33 @@
       <div id="billRows"></div>
       <div class="total"><span>TỔNG CỘNG</span><span id="billTotal"></span></div>
     </div>
-    <input type="text" id="custName" placeholder="Tên của bạn (hoặc số bàn)">
-    <input type="tel" id="custPhone" placeholder="Số điện thoại (không bắt buộc)">
+    <input type="text" id="custName" placeholder="Họ tên (bắt buộc) *" autocomplete="name">
+    <input type="tel" id="custPhone" placeholder="Số điện thoại (bắt buộc) *" autocomplete="tel">
+    <div class="seg">
+      <label><input type="radio" name="fulfil" value="pickup" checked> Nhận tại chỗ</label>
+      <label><input type="radio" name="fulfil" value="delivery"> Giao tới địa chỉ</label>
+    </div>
+    <input type="text" id="custAddr" placeholder="Địa chỉ giao hàng (bắt buộc) *" style="display:none" autocomplete="street-address">
     <input type="text" id="custNote" placeholder="Ghi chú (ít cay, không hành...)">
+    <div class="err" id="formErr"></div>
+    <button class="btn" id="btnContinue" style="margin-top:12px">Tiếp tục thanh toán</button>
 
-    <div class="notice">
-      <b>Lưu ý:</b><br>
-      • Khách <b>chuyển khoản</b>: bill sẽ <b>tự xác nhận</b> khi quán nhận được tiền, bạn không cần bấm gì.<br>
-      • Khách <b>thanh toán tiền mặt</b>: nhấn <b>Xác nhận thanh toán tiền mặt</b>.
+    <div id="paySection" style="display:none">
+      <div class="notice">
+        <b>Lưu ý:</b><br>
+        • Khách <b>chuyển khoản</b>: bill sẽ <b>tự xác nhận</b> khi quán nhận được tiền, bạn không cần bấm gì.<br>
+        • Khách <b>thanh toán tiền mặt</b>: nhấn <b>Xác nhận thanh toán tiền mặt</b>.
+      </div>
+      <div class="qrbox">
+        <img id="qrImg" alt="QR thanh toán">
+        <div class="note">Quét mã QR bằng app ngân hàng. Số tiền và nội dung đã điền sẵn, vui lòng <b>không sửa</b>.</div>
+        <div class="note" id="bankText"></div>
+      </div>
+      <div class="wait" id="waitBox"><div class="spin"></div><span id="waitText">Đang chờ nhận tiền chuyển khoản...</span></div>
+
+      <button class="btn ok" id="btnCash">Xác nhận thanh toán tiền mặt</button>
+      <button class="btn line" id="btnLater">Thanh toán sau</button>
     </div>
-
-    <div class="qrbox">
-      <img id="qrImg" alt="QR thanh toán">
-      <div class="note">Quét mã QR bằng app ngân hàng hoặc MoMo. Số tiền và nội dung đã điền sẵn, vui lòng <b>không sửa</b>.</div>
-      <div class="note" id="bankText"></div>
-    </div>
-    <div class="wait" id="waitBox"><div class="spin"></div><span id="waitText">Đang chờ nhận tiền chuyển khoản...</span></div>
-
-    <button class="btn ok" id="btnCash">Xác nhận thanh toán tiền mặt</button>
-    <button class="btn line" id="btnLater">Thanh toán sau</button>
     <button class="btn alt" id="btnBack">Quay lại sửa món</button>
   </div>
 </div>
@@ -108,15 +121,14 @@
 
 <script>
 /* ================== CẤU HÌNH ==================
-   Muốn đổi tài khoản nhận tiền, sửa 4 dòng PAY_* bên dưới.
-   Ví dụ TPBank:  PAY_LABEL "TPBank", PAY_BIN "TPB", PAY_ACCOUNT "02483471001" */
+   Muốn đổi tài khoản nhận tiền, sửa các dòng PAY_* và ACCOUNT_NAME bên dưới. */
 const CONFIG = {
   SHOP_NAME: "Ry House OPPA",
-  PAY_LABEL: "MoMo",
-  PAY_BIN: "971025",
-  PAY_ACCOUNT: "PSP2602719700000213",
+  PAY_LABEL: "TPBank",
+  PAY_BIN: "970423",
+  PAY_ACCOUNT: "10005883682",
   ACCOUNT_NAME: "LUONG VAN BAO",
-  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzg6-ULueURis30XVJ2SzzNRQredMR-q1rRXK9U0h7cc8cCYSPyUwYO2iT9eD8PJfkqKQ/exec",
+  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzJhHZTU67a3YQpT2eA_-X2FCDmGsytOvB9WYzcrTLJW38hoqgqsEuTaRpUZTm5Qyjd5w/exec",
   SECRET: "dANGHUAN9258@",
   WAIT_MINUTES: 10          // Chờ tiền chuyển khoản tối đa bao nhiêu phút
 };
@@ -284,6 +296,8 @@ function orderPayload(method){
     time: new Date().toLocaleString("vi-VN"),
     customer: $("custName").value.trim(),
     phone: $("custPhone").value.trim(),
+    fulfil: fulfil(),                     // pickup | delivery
+    address: fulfil() === "delivery" ? $("custAddr").value.trim() : "",
     note: $("custNote").value.trim(),
     items: Object.keys(cart).map(n => ({ name: n, qty: cart[n], price: byName[n].price })),
     total: t.sum
@@ -327,6 +341,21 @@ function startPolling(){
   }, 4000);
 }
 
+function fulfil(){ return document.querySelector('input[name="fulfil"]:checked').value; }
+function toggleAddr(){ $("custAddr").style.display = fulfil() === "delivery" ? "" : "none"; }
+function setFormLocked(l){
+  ["custName","custPhone","custAddr","custNote"].forEach(i => $(i).disabled = l);
+  document.querySelectorAll('input[name="fulfil"]').forEach(r => r.disabled = l);
+}
+function validateForm(){
+  const name = $("custName").value.trim();
+  const phone = $("custPhone").value.replace(/[\s.\-]/g, "");
+  if (name.length < 2) return "Vui lòng nhập họ tên.";
+  if (!/^(0|\+?84)\d{8,10}$/.test(phone)) return "Vui lòng nhập số điện thoại hợp lệ.";
+  if (fulfil() === "delivery" && $("custAddr").value.trim().length < 5) return "Vui lòng nhập địa chỉ giao hàng.";
+  return "";
+}
+
 function showBill(){
   stopPolling();
   const t = totals();
@@ -338,24 +367,35 @@ function showBill(){
     return `<div class="row"><div class="l">${q} x ${esc(n)}</div><div>${fmt(q * byName[n].price)}</div></div>`;
   }).join("");
   $("billTotal").textContent = fmt(t.sum);
+  // Bước 1: khách điền thông tin. QR và nút thanh toán chỉ hiện sau khi điền đủ.
+  $("paySection").style.display = "none";
+  $("btnContinue").style.display = "";
+  $("formErr").textContent = "";
+  setFormLocked(false);
+  $("billScreen").classList.add("show");
+  window.scrollTo(0, 0);
+}
+
+function continuePay(){
+  const err = validateForm();
+  $("formErr").textContent = err;
+  if (err) return;
+  const t = totals();
+  setFormLocked(true);
+  $("btnContinue").style.display = "none";
   const qr = $("qrImg");
   qr.style.display = "";
   qr.onerror = () => { qr.style.display = "none"; };
   qr.src = `https://img.vietqr.io/image/${encodeURIComponent(CONFIG.PAY_BIN)}-${encodeURIComponent(CONFIG.PAY_ACCOUNT)}-compact2.png`
     + `?amount=${t.sum}&addInfo=${encodeURIComponent(currentKey)}&accountName=${encodeURIComponent(CONFIG.ACCOUNT_NAME)}`;
   $("bankText").textContent = `${CONFIG.PAY_LABEL} · ${CONFIG.ACCOUNT_NAME} · Số tiền: ${fmt(t.sum)} · Nội dung: ${currentKey}`;
-  $("billScreen").classList.add("show");
-  window.scrollTo(0, 0);
+  $("paySection").style.display = "block";
   // Đăng ký đơn "chờ chuyển khoản" để hệ thống tự xác nhận khi có tiền
   sendOrder("transfer").catch(() => {});
   startPolling();
 }
 
-/* Khách nhập tên/ghi chú sau khi QR hiện: cập nhật lại đơn đang chờ */
-["custName","custPhone","custNote"].forEach(id => $(id).addEventListener("input", () => {
-  clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => { if (pollTimer) sendOrder("transfer").catch(() => {}); }, 900);
-}));
+document.querySelectorAll('input[name="fulfil"]').forEach(r => r.addEventListener("change", toggleAddr));
 
 async function payOffline(method){
   const b1 = $("btnCash"), b2 = $("btnLater");
@@ -387,7 +427,9 @@ function resetAll(){
   stopPolling();
   Object.keys(cart).forEach(n => delete cart[n]);
   flat.forEach((it, id) => showQty(id));
-  ["custName","custPhone","custNote"].forEach(i => $(i).value = "");
+  ["custName","custPhone","custAddr","custNote"].forEach(i => $(i).value = "");
+  document.querySelector('input[name="fulfil"][value="pickup"]').checked = true;
+  toggleAddr();
   updateBar();
   $("doneScreen").classList.remove("show");
   window.scrollTo(0, 0);
@@ -398,6 +440,7 @@ $("menu").addEventListener("click", e => {
   if (b) changeQty(+b.dataset.id, +b.dataset.d);
 });
 $("btnOrder").addEventListener("click", showBill);
+$("btnContinue").addEventListener("click", continuePay);
 $("btnBack").addEventListener("click", () => { stopPolling(); $("billScreen").classList.remove("show"); });
 $("btnCash").addEventListener("click", () => payOffline("cash"));
 $("btnLater").addEventListener("click", () => payOffline("later"));
