@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ry House - In đơn</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#111;color:#eee}
+  h1{font-size:20px;margin:0 0 12px}
+  button{font-size:18px;padding:14px 18px;margin:6px 6px 6px 0;border:0;border-radius:10px;background:#2e7d32;color:#fff}
+  button.sec{background:#444}
+  #status{margin:12px 0;padding:10px;border-radius:8px;background:#222}
+  #log{font-size:13px;color:#aaa;white-space:pre-wrap;max-height:50vh;overflow:auto}
+  canvas{max-width:100%;background:#fff;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>Ry House OPPA - Nhận đơn &amp; in</h1>
+<button id="btnConnect">1. Kết nối máy in</button>
+<button id="btnStart" class="sec">2. Bắt đầu nhận đơn</button>
+<button id="btnTest" class="sec">In thử</button>
+<div id="status">Chưa kết nối máy in</div>
+<div id="log"></div>
+<canvas id="preview" width="384" height="10"></canvas>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getDatabase, ref, onChildAdded, query, limitToLast, update }
+  from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyC3olgcofusCG47sisbDWcQJOCdf-7PNhA",
+  authDomain: "ryorder-6a49f.firebaseapp.com",
+  databaseURL: "https://ryorder-6a49f-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ryorder-6a49f",
+  appId: "1:162807281227:web:2d50db6ff0ee1ca1273fce"
+};
+const db = getDatabase(initializeApp(firebaseConfig));
+
+const $ = id => document.getElementById(id);
+const log = m => { $("log").textContent = new Date().toLocaleTimeString("vi-VN") + "  " + m + "\n" + $("log").textContent; };
+const setStatus = m => { $("status").textContent = m; };
+
+/* ---------- Bluetooth (BLE) ---------- */
+const SERVICES = [
+  "000018f0-0000-1000-8000-00805f9b34fb",
+  "0000ff00-0000-1000-8000-00805f9b34fb",
+  "0000ffe0-0000-1000-8000-00805f9b34fb",
+  "0000fff0-0000-1000-8000-00805f9b34fb",
+  "49535343-fe7d-4ae5-8fa9-9fafd205e455",
+  "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+  "0000ae30-0000-1000-8000-00805f9b34fb"
+];
+let device = null, writer = null;
+
+async function connectPrinter() {
+  if (!navigator.bluetooth) { setStatus("Trình duyệt không hỗ trợ Bluetooth. Hãy dùng Chrome trên Android."); return; }
+  device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES });
+  device.addEventListener("gattserverdisconnected", () => { writer = null; setStatus("Mất kết nối máy in - bấm 'Kết nối máy in' lại"); });
+  await openGatt();
+}
+async function openGatt() {
+  const server = await device.gatt.connect();
+  const services = await server.getPrimaryServices();
+  writer = null;
+  for (const s of services) {
+    const chars = await s.getCharacteristics();
+    for (const c of chars) {
+      if (c.properties.write || c.properties.writeWithoutResponse) { writer = c; break; }
+    }
+    if (writer) break;
+  }
+  if (!writer) throw new Error("Không tìm thấy kênh ghi của máy in (có thể là Bluetooth thường, không phải BLE)");
+  setStatus("Đã kết nối: " + (device.name || "may in"));
+  log("Kết nối máy in: " + (device.name || ""));
+}
+async function ensureConnected() {
+  if (writer && device.gatt.connected) return;
+  if (device) { try { await openGatt(); return; } catch (e) { log("Nối lại thất bại: " + e.message); } }
+  throw new Error("Chưa kết nối máy in");
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function sendBytes(bytes) {
+  const CH = 100;
+  for (let i = 0; i < bytes.length; i += CH) {
+    const part = bytes.slice(i, i + CH);
+    if (writer.properties.writeWithoutResponse) await writer.writeValueWithoutResponse(part);
+    else await writer.writeValue(part);
+    await sleep(25);
+  }
+}
+
+/* ---------- Ve hoa don thanh anh 58mm (384 diem) ---------- */
+const W = 384, PAD = 8;
+const money = n => Number(n || 0).toLocaleString("vi-VN") + "d";
+
+function wrap(ctx, text, maxW) {
+  const words = String(text).split(/\s+/), lines = []; let cur = "";
+  for (const w of words) {
+    const t = cur ? cur + " " + w : w;
+    if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+function renderReceipt(o) {
+  const c = document.createElement("canvas");
+  c.width = W; c.height = 3000;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, c.height);
+  ctx.fillStyle = "#000"; ctx.textBaseline = "top";
+  let y = 6;
+  const font = (px, bold) => ctx.font = (bold ? "bold " : "") + px + "px Arial, sans-serif";
+  const center = (t, px, bold) => { font(px, bold); ctx.textAlign = "center"; ctx.fillText(t, W / 2, y); y += px + 6; };
+  const left = (t, px, bold) => { font(px, bold); ctx.textAlign = "left"; wrap(ctx, t, W - 2 * PAD).forEach(l => { ctx.fillText(l, PAD, y); y += px + 5; }); };
+  const row = (l, r, px, bold) => {
+    font(px, bold);
+    const rw = ctx.measureText(r).width;
+    const lines = wrap(ctx, l, W - 2 * PAD - rw - 10);
+    lines.forEach((ln, i) => {
+      ctx.textAlign = "left"; ctx.fillText(ln, PAD, y);
+      if (i === lines.length - 1) { ctx.textAlign = "right"; ctx.fillText(r, W - PAD, y); }
+      y += px + 5;
+    });
+  };
+  const dash = () => { ctx.fillRect(PAD, y + 2, W - 2 * PAD, 1); y += 10; };
+
+  center("Ry House OPPA", 28, true);
+  center("HÓA ĐƠN ĐẶT MÓN", 20, true);
+  dash();
+  left("Mã đơn: " + (o.code || ""), 20, true);
+  left("Thời gian: " + (o.timeText || ""), 18);
+  left("Khách: " + (o.customer || ""), 20);
+  left("SDT: " + (o.phone || ""), 20);
+  left(o.delivery || "Khách nhận tại quán", 20, true);
+  if (o.note) left("Ghi chú: " + o.note, 18);
+  dash();
+  (o.items || []).forEach(it => {
+    left(it.name, 20, true);
+    row(it.qty + " x " + money(it.price), money(it.qty * it.price), 20);
+  });
+  dash();
+  row("TỔNG CỘNG", money(o.total), 26, true);
+  y += 6;
+  if (o.status) { center(o.status, 18, false); }
+  center("Cảm ơn quý khách!", 18, false);
+  y += 24;
+
+  const out = document.createElement("canvas");
+  out.width = W; out.height = y;
+  out.getContext("2d").drawImage(c, 0, 0);
+  return out;
+}
+
+/* ---------- Chuyen anh thanh lenh ESC/POS ---------- */
+function canvasToEscpos(cv) {
+  const w = cv.width, h = cv.height, bpr = w / 8;
+  const data = cv.getContext("2d").getImageData(0, 0, w, h).data;
+  const parts = [new Uint8Array([0x1b, 0x40])];
+  const BAND = 200;
+  for (let y0 = 0; y0 < h; y0 += BAND) {
+    const bh = Math.min(BAND, h - y0);
+    const buf = new Uint8Array(8 + bpr * bh);
+    buf.set([0x1d, 0x76, 0x30, 0x00, bpr & 255, bpr >> 8, bh & 255, bh >> 8]);
+    let p = 8;
+    for (let y = 0; y < bh; y++) {
+      for (let xb = 0; xb < bpr; xb++) {
+        let b = 0;
+        for (let bit = 0; bit < 8; bit++) {
+          const i = ((y0 + y) * w + xb * 8 + bit) * 4;
+          const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+          if (lum < 140) b |= 0x80 >> bit;
+        }
+        buf[p++] = b;
+      }
+    }
+    parts.push(buf);
+  }
+  parts.push(new Uint8Array([0x1b, 0x64, 0x04]));
+  let total = 0; parts.forEach(a => total += a.length);
+  const all = new Uint8Array(total); let o = 0;
+  parts.forEach(a => { all.set(a, o); o += a.length; });
+  return all;
+}
+
+async function printOrder(o) {
+  const cv = renderReceipt(o);
+  const pv = $("preview"); pv.width = cv.width; pv.height = cv.height; pv.getContext("2d").drawImage(cv, 0, 0);
+  await ensureConnected();
+  await sendBytes(canvasToEscpos(cv));
+}
+
+/* ---------- Hang doi in don moi ---------- */
+let queue = Promise.resolve();
+const seen = new Set();
+let wakeLock = null;
+
+function startListening() {
+  const q = query(ref(db, "orders"), limitToLast(30));
+  onChildAdded(q, snap => {
+    const o = snap.val(), id = snap.key;
+    if (!o || o.printed === true || seen.has(id)) return;
+    seen.add(id);
+    queue = queue.then(async () => {
+      try {
+        log("Đơn mới: " + (o.code || id));
+        await printOrder(o);
+        await update(ref(db, "orders/" + id), { printed: true, printedAt: Date.now() });
+        log("Đã in: " + (o.code || id));
+      } catch (e) {
+        seen.delete(id);
+        log("LỖI in " + (o.code || id) + ": " + e.message + " (sẽ thử lại sau 15 giây)");
+        setStatus("Lỗi in - kiểm tra máy in / kết nối lại");
+        setTimeout(() => { if (!seen.has(id)) { seen.add(id); queue = queue.then(() => printOrder(o).then(() => update(ref(db, "orders/" + id), { printed: true, printedAt: Date.now() })).catch(e2 => log("Vẫn lỗi: " + e2.message))); } }, 15000);
+      }
+    });
+  });
+  setStatus("Đang chờ đơn mới... (giữ màn hình/ứng dụng mở)");
+  log("Bắt đầu lắng nghe đơn mới");
+}
+
+$("btnConnect").onclick = () => connectPrinter().catch(e => { setStatus("Lỗi: " + e.message); log(e.message); });
+$("btnStart").onclick = async () => {
+  startListening();
+  try { wakeLock = await navigator.wakeLock.request("screen"); log("Giữ màn hình sáng"); } catch (e) {}
+};
+$("btnTest").onclick = () => printOrder({
+  code: "TEST-0001", timeText: new Date().toLocaleString("vi-VN"), customer: "Khách thử", phone: "0123456789",
+  delivery: "Khách nhận tại quán", items: [{ name: "Cơm Gà Mắm Tỏi (Gà Viên Rán)", qty: 1, price: 30000 }, { name: "Cơm Gà Viên Bơ Tỏi (Gà Viên Rán)", qty: 1, price: 30000 }],
+  total: 60000, status: "In thử"
+}).catch(e => { setStatus("Lỗi in thử: " + e.message); log(e.message); });
+</script>
+</body>
+</html>
