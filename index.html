@@ -62,7 +62,7 @@
   input:disabled { background:#f5efe8; color:#6b5a4b; }
   #diag { position:fixed; left:8px; right:8px; top:8px; z-index:50; background:#fff; border:2px solid var(--nau); border-radius:12px; padding:12px; font-size:13px; line-height:1.5; box-shadow:0 4px 18px rgba(0,0,0,.25); display:none; }
   #diag b.bad { color:#c0392b; } #diag b.good { color:#1e9e4a; }
-  .success { text-align:center; padding-top:60px; }
+  .trackbox{background:#fff3d6;border:1px solid #f0d28a;border-radius:12px;padding:14px;margin:14px 0;color:#5a3d00;line-height:1.5}.trackbox b{display:block;font-size:16px;margin-bottom:5px}.success { text-align:center; padding-top:60px; }
   .success .tick { font-size:64px; }
 </style>
 </head>
@@ -73,6 +73,7 @@
   <p>Chọn món và bấm Xác nhận đặt hàng</p>
 </header>
 
+<div id="storeNotice" style="display:none;margin:12px;padding:12px;border-radius:10px;background:#fff0d9;color:#8a3b00;font-weight:700"></div>
 <div id="menu"></div>
 
 <div class="bar">
@@ -86,6 +87,7 @@
     <div class="bill">
       <div class="row" style="border:none"><b>Mã đơn: <span id="orderCode"></span></b></div>
       <div id="billRows"></div>
+      <div class="row" id="shipRow" style="display:none"><div class="l">Phí giao hàng</div><div id="shipFee"></div></div>
       <div class="total"><span>TỔNG CỘNG</span><span id="billTotal"></span></div>
     </div>
     <input type="text" id="custName" placeholder="Họ tên (bắt buộc) *" autocomplete="name">
@@ -138,11 +140,14 @@
       <div class="tick">✅</div>
       <h2>Đã gửi đơn hàng!</h2>
       <p id="doneMsg"></p>
+      <div class="trackbox" id="trackBox"><b id="trackTitle">Đang chờ quán xác nhận</b><span id="trackText">Vui lòng giữ màn hình này mở để theo dõi đơn hàng. Khi quán xác nhận, thời gian hoàn thành dự kiến sẽ hiển thị tại đây.</span></div>
     </div>
+    <section id="customerChat" style="display:none;margin:12px 0;padding:12px;border:1px solid #ead9c6;border-radius:12px;background:#fff"><b>💬 Trò chuyện với quán</b><div id="customerChatMessages" style="max-height:180px;overflow:auto;margin:8px 0;font-size:14px"></div><div style="display:flex;gap:6px"><input id="customerChatInput" placeholder="Nhập tin nhắn..." style="flex:1;min-width:0"><button id="customerChatSend" class="btn" style="width:auto;padding:10px 14px">Gửi</button></div><div id="customerChatClosed" style="display:none;color:#8a7a6d;font-size:13px;margin-top:6px">Cuộc trò chuyện đã đóng khi đơn hoàn thành.</div></section>
     <div class="bill" style="margin-top:14px">
       <div class="row" style="border:none"><b>HÓA ĐƠN XÁC NHẬN</b><b id="doneOrderCode"></b></div>
       <div id="doneCustomer" style="font-size:13px;line-height:1.6;padding:4px 0 8px"></div>
       <div id="doneBillRows"></div>
+      <div class="row" id="doneShipRow" style="display:none"><div class="l">Phí giao hàng</div><div id="doneShipFee"></div></div>
       <div class="total"><span>TỔNG CỘNG</span><span id="doneBillTotal"></span></div>
     </div>
     <div class="notice" style="margin-top:14px">
@@ -155,7 +160,12 @@
 
 <div id="diag"></div>
 
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getDatabase, ref, get, set, push, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+const firebaseConfig = { apiKey:"AIzaSyC3olgcofusCG47sisbDWcQJOCdf-7PNhA", authDomain:"ryorder-6a49f.firebaseapp.com", databaseURL:"https://ryorder-6a49f-default-rtdb.asia-southeast1.firebasedatabase.app", projectId:"ryorder-6a49f", appId:"1:162807281227:web:2d50db6ff0ee1ca1273fce" };
+const db = getDatabase(initializeApp(firebaseConfig));
+let liveMenuGroups = null, storeSettings = {mode:"auto",openTime:"09:00",closeTime:"22:00"}, customerChatUnsub = null, activeOrderDelivery = false;
 /* ================== CẤU HÌNH ==================
    Muốn đổi tài khoản nhận tiền, sửa các dòng PAY_* và ACCOUNT_NAME bên dưới. */
 const CONFIG = {
@@ -168,8 +178,7 @@ const CONFIG = {
   PAY_MEMO_PREFIX: "",         // tiền tố nội dung chuyển khoản (để trống)
   APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycby_eMetehq4jzljgsO1npowcGsZjYB9t6VGd5MDVs95gO6nxPSL6OE8LLj7HP9hWI7-/exec",
   SECRET: "dANGHUAN9258@",
-  FIREBASE_DB: "https://ryorder-6a49f-default-rtdb.asia-southeast1.firebasedatabase.app",
-  PAGE_VERSION: "2026-12-07-mail58-a"
+  PAGE_VERSION: "2026-12-08-order-track-a"
 };
 
 /* ================== MENU - BẠN SỬA GIÁ Ở ĐÂY ==================
@@ -182,7 +191,7 @@ const CONFIG = {
    Nhớ giữ dấu phẩy ở cuối mỗi dòng (trừ dòng cuối của mỗi nhóm). */
 const MENU = [
   ["Cơm gà viên", [
-    ["Cơm Gà Viên Mam Tỏi (Gà Viên Rán)", 30000],
+    ["Cơm Gà Viên Nấm Tỏi (Gà Viên Rán)", 20000],
     ["Cơm Gà Viên Bơ Tỏi (Gà Viên Rán)", 30000],
     ["Cơm Gà Viên Sốt Kem", 30000],
     ["Cơm Gà Viên Nấm Sốt Cay Hàn Quốc (Vị Gochujang)", 30000],
@@ -203,9 +212,9 @@ const MENU = [
     ["Bánh Gạo Gà Viên Sốt Teriyaki", 35000],
     ["Bánh Gạo Gà Viên Sốt Tương Ngọt", 35000],
     ["Tokpokki Gà Sốt Bơ Tỏi", 35000],
-    ["Tokbokki Gà Sốt Cay Ryhouse ()", 35000],
-    ["Tok Chiên + Gà Viên Lắc Phomai ()", 35000],
-    ["Tokbokki Gà Phomai ()", 36000],
+    ["Tokbokki Gà Sốt Cay Ryhouse (10tok/6ga)", 35000],
+    ["Tok Chiên + Gà Viên Lắc Phomai (6ga14tok)", 35000],
+    ["Tokbokki Gà Phomai (16tok 7ga)", 36000],
     ["Tokbokki Gà Viên 2 Vị Sốt Kem và Sốt Hàn", 55000],
     ["Ăn Vặt Tokbokki 2 Vị Sốt Bơ Tỏi + Sốt Hàn Chua Cay", 55000],
     ["Ăn Vặt Tokbokki 2 Vị Sốt Kem + Sốt Tương Cà Chua Ngọt", 55000]
@@ -223,7 +232,7 @@ const MENU = [
     ["Mì Trộn Gojuchang Rong Biển Kimchi Ớpla Gà Viên", 45000]
   ]],
   ["Gà viên ăn vặt", [
-    ["Gà Viên Tươi Lắc Phomai 12V", 40000],
+    ["Gà Viên Tươi Lắc Phomai 12V", 0],
     ["Gà Viên Sốt Tương Teriyaki", 35000],
     ["Ăn Vặt Gà Viên Tươi Sốt Kem Mayo", 35000],
     ["Gà Viên Tươi Sốt Bơ Tỏi", 35000],
@@ -251,6 +260,36 @@ const cart = {};          // tên món -> số lượng
 let currentCode = "", currentKey = "";
 
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function normalizeMenuGroups(groups){
+  if (!Array.isArray(groups)) return [];
+  return groups.map((g,gi)=>({group:String(g.group||"Danh mục"),items:(Array.isArray(g.items)?g.items:[]).map((it,ii)=>({id:String(it.id||("m"+gi+"_"+ii)),name:String(it.name||""),price:Number(it.price)||0,img:String(it.img||""),desc:String(it.desc||""),available:it.available!==false}))}));
+}
+function shopCurrentlyOpen(){
+  if (storeSettings.mode === "open") return true;
+  if (storeSettings.mode === "closed") return false;
+  const now=new Date(), mins=now.getHours()*60+now.getMinutes();
+  const [oh,om]=(storeSettings.openTime||"09:00").split(":").map(Number), [ch,cm]=(storeSettings.closeTime||"22:00").split(":").map(Number);
+  const a=oh*60+om,b=ch*60+cm;
+  return a<=b ? mins>=a&&mins<=b : mins>=a||mins<=b;
+}
+function updateStoreNotice(){
+  const open=shopCurrentlyOpen(), el=$("storeNotice"), btn=$("btnOrder");
+  el.style.display=open?"none":"block";
+  el.textContent=`Ry House OPPA hiện đang đóng cửa. Giờ hoạt động: ${storeSettings.openTime||"09:00"} – ${storeSettings.closeTime||"22:00"}. Bạn có thể xem menu và quay lại đặt hàng trong giờ mở cửa.`;
+  if(!open){btn.disabled=true;btn.textContent="Quán hiện đã đóng cửa";} else updateBar();
+}
+async function initLiveStore(){
+  try {
+    const menuSnap=await get(ref(db,"menu"));
+    if(menuSnap.exists()) liveMenuGroups=normalizeMenuGroups(menuSnap.val());
+    else { liveMenuGroups=normalizeMenuGroups(MENU.map(([group,items],gi)=>({group,items:items.map((x,i)=>({id:`seed_${gi}_${i}`,name:x[0],price:x[1],img:x[2]||"",desc:x[3]||"",available:x[4]!==false}))}))); await set(ref(db,"menu"),liveMenuGroups); }
+    renderMenu(liveMenuGroups.flatMap(g=>g.items.map(it=>({...it,group:g.group}))));
+    onValue(ref(db,"menu"),snap=>{if(snap.exists()){liveMenuGroups=normalizeMenuGroups(snap.val());renderMenu(liveMenuGroups.flatMap(g=>g.items.map(it=>({...it,group:g.group}))));}});
+    onValue(ref(db,"storeSettings"),snap=>{if(snap.exists())storeSettings={...storeSettings,...snap.val()};updateStoreNotice();});
+    setInterval(updateStoreNotice,30000);
+  } catch(e) { console.error(e); renderMenu(menuList()); $("storeNotice").style.display="block"; $("storeNotice").textContent="Không tải được menu/giờ hoạt động mới nhất. Vui lòng tải lại trang hoặc liên hệ quán."; }
+}
 
 function menuList(){
   const out = [];
@@ -310,12 +349,20 @@ function totals(){
   Object.keys(cart).forEach(n => { count += cart[n]; sum += cart[n] * byName[n].price; });
   return { count, sum };
 }
+function deliveryFee(subtotal){
+  return fulfil() === "delivery" && subtotal < 60000 ? 10000 : 0;
+}
+function orderTotal(){
+  const t = totals();
+  return t.sum + deliveryFee(t.sum);
+}
 
 function updateBar(){
   const t = totals();
   const b = $("btnOrder");
-  b.disabled = t.count === 0;
-  b.textContent = t.count ? `Xác nhận đặt hàng (${t.count} món – ${fmt(t.sum)})` : "Xác nhận đặt hàng";
+  const open = shopCurrentlyOpen();
+  b.disabled = t.count === 0 || !open;
+  b.textContent = !open ? "Quán hiện đã đóng cửa" : (t.count ? `Xác nhận đặt hàng (${t.count} món – ${fmt(t.sum + deliveryFee(t.sum))})` : "Xác nhận đặt hàng");
 }
 
 function newCode(){
@@ -326,7 +373,16 @@ function newCode(){
 
 /* ---------- Gửi đơn lên Apps Script ---------- */
 function fulfil(){ return document.querySelector('input[name="fulfil"]:checked').value; }
-function toggleAddr(){ $("custAddr").style.display = fulfil() === "delivery" ? "" : "none"; }
+function toggleAddr(){
+  $("custAddr").style.display = fulfil() === "delivery" ? "" : "none";
+  updateBar();
+  if ($("billScreen").classList.contains("show")) {
+    const sub = totals().sum, fee = deliveryFee(sub);
+    $("shipRow").style.display = fulfil() === "delivery" ? "" : "none";
+    $("shipFee").textContent = fmt(fee);
+    $("billTotal").textContent = fmt(sub + fee);
+  }
+}
 function setFormLocked(l){
   ["custName","custPhone","custAddr","custNote"].forEach(i => $(i).disabled = l);
   document.querySelectorAll('input[name="fulfil"]').forEach(r => r.disabled = l);
@@ -354,7 +410,9 @@ function orderPayload(method){
     address: fulfil() === "delivery" ? $("custAddr").value.trim() : "",
     note: $("custNote").value.trim(),
     items: Object.keys(cart).map(n => ({ name: n, qty: cart[n], price: byName[n].price })),
-    total: t.sum
+    subtotal: t.sum,
+    shippingFee: fulfil() === "delivery" ? deliveryFee(t.sum) : 0,
+    total: t.sum + (fulfil() === "delivery" ? deliveryFee(t.sum) : 0)
   };
   data.receiptPngBase64 = buildReceiptPng(data);
   return data;
@@ -384,6 +442,7 @@ function buildReceiptPng(order){
     wrap(it.name, width - pad*2).forEach(line => itemLines.push({text:line, bold:true}));
     itemLines.push({text:`${it.qty} x ${Number(it.price).toLocaleString("vi-VN")}đ`, right:`${(it.qty*it.price).toLocaleString("vi-VN")}đ`});
   });
+  if (order.shippingFee) itemLines.push({text:"Phí giao hàng", right:Number(order.shippingFee).toLocaleString("vi-VN")+"đ"});
   const customerLines = [
     `Mã đơn: ${order.code}`,
     `Thời gian: ${order.time}`,
@@ -422,7 +481,6 @@ function buildReceiptPng(order){
 async function sendOrder(method){
   if (!CONFIG.APPS_SCRIPT_URL) throw new Error("Chưa cấu hình Apps Script URL.");
   const payload = orderPayload(method);
-  await pushToPrinter(payload);
   await fetch(CONFIG.APPS_SCRIPT_URL, {
     method: "POST", mode: "no-cors",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -430,36 +488,10 @@ async function sendOrder(method){
   });
   const result = await pollOrderStatus(currentKey);
   if (!result.emailSent) throw new Error(result.emailError || "Gmail chưa xác nhận gửi được đơn. Vui lòng liên hệ quán kiểm tra trước khi đặt lại.");
+  const d=payload;
+  const dbOrder={code:d.code,timeText:d.time,createdAt:Date.now(),customer:d.customer,phone:d.phone,delivery:d.fulfil==="delivery"?"Giao hàng":"Khách nhận tại quán",address:d.address||"",note:d.note||"",items:d.items,subtotal:d.subtotal,shippingFee:d.shippingFee,total:d.total,confirmed:false,completed:false,printed:false,paymentMethod:method};
+  await set(ref(db,"orders/"+currentKey),dbOrder);
   return result;
-}
-
-/* Ghi đơn lên Firebase để máy in tự in. Dùng PUT theo mã đơn nên gửi lại không bị trùng. Lỗi ở đây không chặn việc gửi email. */
-async function pushToPrinter(p){
-  try {
-    const statusMap = {
-      transfer: "KHÁCH BÁO ĐÃ CHUYỂN KHOẢN - CẦN KIỂM TRA",
-      cash: "THANH TOÁN TIỀN MẶT",
-      later: "THANH TOÁN SAU"
-    };
-    const order = {
-      code: p.code,
-      timeText: p.time,
-      customer: p.customer,
-      phone: p.phone,
-      delivery: p.fulfil === "delivery" ? "Giao: " + p.address : "Khách nhận tại quán",
-      note: p.note || "",
-      items: p.items,
-      total: p.total,
-      status: statusMap[p.method] || "",
-      printed: false,
-      createdAt: Date.now()
-    };
-    await fetch(CONFIG.FIREBASE_DB + "/orders/" + encodeURIComponent(currentKey) + ".json", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(order)
-    });
-  } catch (e) { console.warn("Không ghi được đơn lên Firebase", e); }
 }
 
 function pollOrderStatus(code){
@@ -513,7 +545,10 @@ function showBill(){
     const q = cart[n];
     return `<div class="row"><div class="l">${q} x ${esc(n)}</div><div>${fmt(q * byName[n].price)}</div></div>`;
   }).join("");
-  $("billTotal").textContent = fmt(t.sum);
+  const fee = deliveryFee(t.sum);
+  $("shipRow").style.display = fulfil() === "delivery" ? "" : "none";
+  $("shipFee").textContent = fmt(fee);
+  $("billTotal").textContent = fmt(t.sum + fee);
   // Bước 1: khách điền thông tin. Phần thanh toán chỉ hiện sau khi điền đủ.
   $("paySection").style.display = "none";
   $("btnContinue").style.display = "";
@@ -535,21 +570,22 @@ function continuePay(){
   $("piBank").textContent = CONFIG.PAY_LABEL;
   $("piName").textContent = CONFIG.ACCOUNT_NAME;
   $("piAcc").textContent = CONFIG.PAY_ACCOUNT;
-  $("piAmt").textContent = fmt(t.sum);
-  $("piAmtRaw").textContent = String(t.sum);
+  const grandTotal = t.sum + deliveryFee(t.sum);
+  $("piAmt").textContent = fmt(grandTotal);
+  $("piAmtRaw").textContent = String(grandTotal);
   $("piMemo").textContent = memo;
 
   // Nút mở thẳng app ngân hàng (deep link VietQR) với số tiền và nội dung điền sẵn
   $("btnOpenApp").textContent = `Mở app ${CONFIG.PAY_LABEL} để chuyển khoản`;
   $("btnOpenApp").href = `https://dl.vietqr.io/pay?app=${encodeURIComponent(CONFIG.PAY_APP)}`
     + `&ba=${encodeURIComponent(CONFIG.PAY_ACCOUNT + "@" + CONFIG.PAY_APP)}&bn=${encodeURIComponent(CONFIG.PAY_LABEL)}`
-    + `&am=${t.sum}&tn=${encodeURIComponent(memo)}`;
+    + `&am=${grandTotal}&tn=${encodeURIComponent(memo)}`;
 
   const qr = $("qrImg");
   qr.style.display = "";
   qr.onerror = () => { qr.style.display = "none"; };
   qr.src = `https://img.vietqr.io/image/${encodeURIComponent(CONFIG.PAY_BIN)}-${encodeURIComponent(CONFIG.PAY_ACCOUNT)}-compact2.png`
-    + `?amount=${t.sum}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(CONFIG.ACCOUNT_NAME)}`;
+    + `?amount=${grandTotal}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(CONFIG.ACCOUNT_NAME)}`;
   $("paySection").style.display = "block";
 }
 
@@ -579,6 +615,61 @@ async function submitOrder(method){
   btns.forEach(b => b.disabled = false);
 }
 
+let customerTrackTimer = null;
+function readCustomerStatus(code){
+  return new Promise(resolve => {
+    const cb = "__ryTrack_" + Date.now() + "_" + Math.floor(Math.random()*10000);
+    let script;
+    const finish = data => {
+      try { delete window[cb]; } catch(e) { window[cb] = undefined; }
+      if (script && script.parentNode) script.parentNode.removeChild(script);
+      resolve(data || {});
+    };
+    window[cb] = finish;
+    script = document.createElement("script");
+    script.src = CONFIG.APPS_SCRIPT_URL + "?action=status&code=" + encodeURIComponent(code) + "&callback=" + cb + "&t=" + Date.now();
+    script.onerror = () => finish({});
+    document.head.appendChild(script);
+    setTimeout(() => finish({}), 7000);
+  });
+}
+function startCustomerTracking(code){
+  if (customerTrackTimer) clearInterval(customerTrackTimer);
+  const refresh = async () => {
+    const st = await readCustomerStatus(code);
+    if (st.customerStatus) {
+      $("trackTitle").textContent = st.stage === "delivering" ? "🚚 Đơn đang giao đến khách" : "✓ " + st.customerStatus;
+      $("trackText").textContent = st.stage === "delivering"
+        ? "Quán đã làm xong và đơn hàng đang trên đường giao đến bạn."
+        : (st.customerStatus + ". Vui lòng giữ màn hình này mở để theo dõi đơn hàng.");
+    }
+  };
+  refresh();
+  customerTrackTimer = setInterval(refresh, 5000);
+}
+
+function renderCustomerChat(messages){
+  const box=$("customerChatMessages");
+  const rows=Object.values(messages||{}).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  box.innerHTML=rows.map(m=>`<div style="margin:5px 0;text-align:${m.sender==="customer"?"right":"left"}"><span style="display:inline-block;padding:7px 10px;border-radius:10px;background:${m.sender==="customer"?"#fff0df":"#f2f2f2"};max-width:90%">${esc(m.text||"")}<small style="display:block;color:#888">${new Date(m.createdAt||Date.now()).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})}</small></span></div>`).join("");
+  box.scrollTop=box.scrollHeight;
+}
+function startCustomerChat(){
+  const wrap=$("customerChat");
+  activeOrderDelivery=fulfil()==="delivery";
+  wrap.style.display=activeOrderDelivery?"block":"none";
+  if(!activeOrderDelivery)return;
+  if(customerChatUnsub)customerChatUnsub();
+  customerChatUnsub=onValue(ref(db,"chats/"+currentKey),snap=>{
+    const data=snap.val()||{};renderCustomerChat(data.messages||{});
+    const closed=data.closed===true;$("customerChatInput").disabled=closed;$("customerChatSend").disabled=closed;$("customerChatClosed").style.display=closed?"block":"none";
+  });
+}
+$("customerChatSend").addEventListener("click",async()=>{
+  const input=$("customerChatInput"),txt=input.value.trim();if(!txt||!currentKey)return;
+  try{await push(ref(db,"chats/"+currentKey+"/messages"),{sender:"customer",text:txt,createdAt:Date.now()});input.value="";}catch(e){alert("Chưa gửi được tin nhắn. Vui lòng thử lại.");}
+});
+
 function showDone(kind){
   const code = `<b>${esc(currentCode)}</b>`;
   const msg = {
@@ -600,13 +691,22 @@ function showDone(kind){
     const q = cart[n];
     return `<div class="row"><div class="l">${q} x ${esc(n)}</div><div>${fmt(q * byName[n].price)}</div></div>`;
   }).join("");
-  $("doneBillTotal").textContent = fmt(totals().sum);
+  const sub = totals().sum, fee = deliveryFee(sub);
+  $("doneShipRow").style.display = fulfil() === "delivery" ? "" : "none";
+  $("doneShipFee").textContent = fmt(fee);
+  $("doneBillTotal").textContent = fmt(sub + fee);
+  $("trackTitle").textContent = "Đang chờ quán xác nhận";
+  $("trackText").textContent = "Vui lòng giữ màn hình này mở để theo dõi đơn hàng. Khi quán xác nhận, thời gian hoàn thành dự kiến sẽ hiển thị tại đây.";
+  startCustomerTracking(currentKey);
+  startCustomerChat();
   $("billScreen").classList.remove("show");
   $("doneScreen").classList.add("show");
   window.scrollTo(0, 0);
 }
 
 function resetAll(){
+  if (customerTrackTimer) { clearInterval(customerTrackTimer); customerTrackTimer = null; }
+  if (customerChatUnsub) { customerChatUnsub(); customerChatUnsub=null; }
   Object.keys(cart).forEach(n => delete cart[n]);
   flat.forEach((it, id) => showQty(id));
   ["custName","custPhone","custAddr","custNote"].forEach(i => $(i).value = "");
@@ -629,7 +729,7 @@ $("btnCash").addEventListener("click", () => submitOrder("cash"));
 $("btnLater").addEventListener("click", () => submitOrder("later"));
 document.addEventListener("click", e => { const b = e.target.closest("button[data-copy]"); if (b) copyText($(b.dataset.copy).textContent, b); });
 $("btnNew").addEventListener("click", resetAll);
-renderMenu(menuList());
+initLiveStore();
 
 /* Trang kiểm tra cho chủ quán: mở link web kèm ?kiemtra  (ví dụ .../ryhouseoppamenu1/?kiemtra) */
 (async function(){

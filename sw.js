@@ -7,7 +7,7 @@ self.addEventListener("fetch", e => {
   e.respondWith(
     fetch(req).then(res => {
       const copy = res.clone();
-      caches.open("ryhouse-v1").then(c => c.put(req, copy)).catch(() => {});
+      caches.open("ryhouse-v2").then(c => c.put(req, copy)).catch(() => {});
       return res;
     }).catch(() => caches.match(req))
   );

@@ -88,7 +88,7 @@
   .opt input[type=checkbox]{width:24px;height:24px;accent-color:var(--cam);flex:none}
   .opt select{width:100%;margin-top:8px;padding:12px;font-size:16px;border:1px solid var(--vien);border-radius:10px;background:#fff}
   .hint{font-size:13px;color:var(--xam);padding:10px 4px 4px}
-  #toast{position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:40;background:#2b1a0e;color:#fff;border-radius:10px;padding:11px 14px;font-size:14px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+  .workflow{padding:8px 16px 2px}.workflow[hidden]{display:none}.workflow label{display:block;font-size:14px;font-weight:700;margin-bottom:6px}.workflow select{width:100%;padding:12px;border:1px solid var(--vien);border-radius:10px;background:#fff;font-size:16px}.workflow .state{font-size:13px;color:var(--xam);line-height:1.45;margin:6px 0}.btn.alt{background:#245fbd}.btn.confirm{background:var(--xanh)}\n  #toast{position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:40;background:#2b1a0e;color:#fff;border-radius:10px;padding:11px 14px;font-size:14px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 </style>
 </head>
 <body>
@@ -102,6 +102,7 @@
     <button class="tbtn" id="btnConnect">Kết nối máy in</button>
     <button class="tbtn ghost" id="btnTest">In thử</button>
     <button class="tbtn ghost" id="btnSet" aria-label="Cài đặt in">⚙</button>
+    <button class="tbtn ghost" id="btnManage">Quản lý</button>
     <label class="sw"><input type="checkbox" id="auto" checked><i></i>Tự động in</label>
   </div>
 </header>
@@ -119,8 +120,8 @@
 </main>
 
 <nav>
-  <button id="tabNew" class="act"><span class="ic">🧾</span>Chưa in<span class="badge" id="badge" hidden>0</span></button>
-  <button id="tabHist"><span class="ic">🕘</span>Lịch sử</button>
+  <button id="tabNew" class="act"><span class="ic">🧾</span>Chờ xác nhận<span class="badge" id="badge" hidden>0</span></button>
+  <button id="tabHist"><span class="ic">🕘</span>Lịch sử đơn</button>
 </nav>
 
 <div class="wrap" id="sheetWrap" hidden>
@@ -129,9 +130,54 @@
     <div class="shead"><b id="shCode"></b><button id="shClose" aria-label="Đóng">✕</button></div>
     <div class="sbody"><img id="shImg" alt="Ảnh bill"></div>
     <div class="serr" id="shErr"></div>
+    <div class="workflow" id="workflowBox">
+      <div id="etaBox" hidden>
+        <label for="etaMinutes">Thời gian dự kiến hoàn thành (phút)</label>
+        <select id="etaMinutes">
+          <option value="10">10 phút</option><option value="15" selected>15 phút</option>
+          <option value="20">20 phút</option><option value="25">25 phút</option>
+          <option value="30">30 phút</option><option value="40">40 phút</option>
+          <option value="45">45 phút</option><option value="60">60 phút</option>
+        </select>
+      </div>
+      <div class="state" id="orderState"></div>
+      <section id="shopChat" style="display:none;margin-top:10px;padding:10px;background:#fff;border:1px solid var(--vien);border-radius:10px">
+        <b>💬 Chat với khách giao hàng</b><div id="shopChatMessages" style="max-height:180px;overflow:auto;margin:8px 0;font-size:14px"></div>
+        <div style="display:flex;gap:6px"><input id="shopChatInput" placeholder="Nhập tin nhắn..." style="flex:1;min-width:0;padding:10px;border:1px solid var(--vien);border-radius:8px"><button id="shopChatSend" class="btn" style="flex:none;padding:9px 13px;font-size:14px">Gửi</button></div>
+        <div id="shopChatClosed" style="display:none;color:var(--xam);font-size:13px;margin-top:6px">Chat đã đóng và được xóa khi hoàn thành đơn.</div>
+      </section>
+    </div>
     <div class="sbtns">
       <button class="btn line" id="btnConn2" hidden>Kết nối máy in</button>
-      <button class="btn" id="btnPrint">🖨 In đơn</button>
+      <button class="btn line" id="btnPrint">🖨 In đơn</button>
+      <button class="btn" id="btnConfirm">✓ Xác nhận đơn</button>
+      <button class="btn alt" id="btnReady" hidden>✓ Đơn đã làm xong</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap" id="manageWrap" hidden>
+  <div class="backdrop" id="manageBack"></div><div class="sheet">
+    <div class="shead"><b>Quản lý quán</b><button id="manageClose" aria-label="Đóng">✕</button></div>
+    <div class="sbody">
+      <h3 style="margin:8px 0;color:var(--nau)">⏰ Giờ hoạt động</h3>
+      <label style="display:block;margin:8px 0">Chế độ quán<select id="shopMode" style="width:100%;padding:11px;border:1px solid var(--vien);border-radius:8px"><option value="auto">Tự động theo giờ</option><option value="open">Mở cửa thủ công</option><option value="closed">Đóng cửa thủ công</option></select></label>
+      <div style="display:flex;gap:10px"><label style="flex:1">Mở cửa<input type="time" id="shopOpenTime" value="09:00" style="display:block;width:100%;padding:10px"></label><label style="flex:1">Đóng cửa<input type="time" id="shopCloseTime" value="22:00" style="display:block;width:100%;padding:10px"></label></div>
+      <button class="btn" id="saveShopHours" style="margin:8px 0;width:100%">Lưu giờ hoạt động</button>
+      <hr style="border:0;border-top:1px solid var(--vien);margin:14px 0">
+      <h3 style="margin:8px 0;color:var(--nau)">🍱 Quản lý menu</h3>
+      <label style="display:block;margin:6px 0">Danh mục<select id="menuCategory" style="width:100%;padding:10px;border:1px solid var(--vien);border-radius:8px"></select></label>
+      <div id="adminMenuList" style="margin:8px 0"></div>
+      <hr style="border:0;border-top:1px solid var(--vien);margin:12px 0">
+      <b id="menuFormTitle">Thêm món mới</b>
+      <input id="menuItemName" placeholder="Tên món" style="display:block;width:100%;padding:11px;margin:7px 0;border:1px solid var(--vien);border-radius:8px">
+      <input id="menuItemPrice" type="number" min="0" placeholder="Giá bán (VNĐ)" style="display:block;width:100%;padding:11px;margin:7px 0;border:1px solid var(--vien);border-radius:8px">
+      <input id="menuItemImage" placeholder="Link ảnh (https://...)" style="display:block;width:100%;padding:11px;margin:7px 0;border:1px solid var(--vien);border-radius:8px">
+      <input id="menuItemDesc" placeholder="Mô tả món" style="display:block;width:100%;padding:11px;margin:7px 0;border:1px solid var(--vien);border-radius:8px">
+      <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="menuItemAvailable" checked> Đang bán / còn hàng</label>
+      <div style="display:flex;gap:8px"><button class="btn" id="saveMenuItem">Lưu món</button><button class="btn line" id="cancelMenuEdit">Hủy sửa</button></div>
+      <button class="btn line" id="addMenuCategory" style="width:100%;margin-top:10px">＋ Thêm danh mục</button>
+      <div id="manageMsg" class="hint"></div>
     </div>
   </div>
 </div>
@@ -163,7 +209,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-import { getDatabase, ref, query, limitToLast, onValue, update }
+import { getDatabase, ref, query, limitToLast, onValue, update, get, set, push, remove }
   from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 
 const firebaseConfig = {
@@ -174,6 +220,19 @@ const firebaseConfig = {
   appId: "1:162807281227:web:2d50db6ff0ee1ca1273fce"
 };
 const db = getDatabase(initializeApp(firebaseConfig));
+const CUSTOMER_STATUS_URL = "https://script.google.com/macros/s/AKfycby_eMetehq4jzljgsO1npowcGsZjYB9t6VGd5MDVs95gO6nxPSL6OE8LLj7HP9hWI7-/exec";
+const CUSTOMER_STATUS_SECRET = "dANGHUAN9258@";
+async function pushCustomerStatus(order, fields) {
+  const payload = Object.assign({
+    action: "updateStatus", secret: CUSTOMER_STATUS_SECRET,
+    code: order.code || ""
+  }, fields);
+  await fetch(CUSTOMER_STATUS_URL, {
+    method: "POST", mode: "no-cors",
+    headers: {"Content-Type":"text/plain;charset=utf-8"},
+    body: JSON.stringify(payload)
+  });
+}
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -397,6 +456,7 @@ function norm(o) {
   return {
     code: o.code || "", timeText: o.timeText || "", customer: o.customer || "", phone: o.phone || "",
     delivery: o.delivery || "Khách nhận tại quán", note: o.note || "", status: o.status || "",
+    confirmed: o.confirmed === true, completed: o.completed === true, etaMinutes: Number(o.etaMinutes) || 0, customerStatus: o.customerStatus || "", shippingFee: Number(o.shippingFee) || 0,
     items: items.map(i => ({ name: i.name, qty: Number(i.qty) || 0, price: Number(i.price) || 0 })),
     total: Number(o.total) || 0
   };
@@ -453,13 +513,13 @@ let sig = "", histLimit = HIST_STEP;
 function render(force) {
   const list = Object.entries(orders).map(([id, o]) => ({ id, o }))
     .sort((a, b) => (b.o.createdAt || 0) - (a.o.createdAt || 0));
-  const un = list.filter(x => x.o.printed !== true);
-  const done = list.filter(x => x.o.printed === true);
+  const un = list.filter(x => x.o.confirmed !== true);
+  const done = list.filter(x => x.o.confirmed === true);
 
   $("badge").textContent = un.length; $("badge").hidden = un.length === 0;
   document.title = (un.length ? "(" + un.length + ") " : "") + "Ry House - Nhận đơn và in";
 
-  const s = list.map(x => x.id + ":" + (x.o.printed === true ? 1 : 0)).join("|") + "#" + histLimit;
+  const s = list.map(x => x.id + ":" + (x.o.confirmed === true ? 1 : 0) + ":" + (x.o.completed === true ? 1 : 0) + ":" + (x.o.printed === true ? 1 : 0) + ":" + (x.o.customerStatus || x.o.status || "")).join("|") + "#" + histLimit;
   if (s === sig && !force) return;
   sig = s;
 
@@ -471,10 +531,10 @@ function render(force) {
       <div class="c2">${esc(n.timeText)} · ${cnt} món</div>
       ${n.status ? `<div class="c3">${esc(n.status)}</div>` : ""}
     </button>`;
-  }).join("") : `<div class="empty"><div class="big">✅</div>Không có đơn nào chờ in<br>Đơn mới sẽ hiện ở đây</div>`;
+  }).join("") : `<div class="empty"><div class="big">✅</div>Không có đơn nào chờ xác nhận<br>Đơn mới sẽ hiện ở đây</div>`;
 
   const shown = done.slice(0, histLimit);
-  $("histSub").textContent = done.length ? `Đơn đã in: ${done.length} (mới nhất ở trên, bấm vào ảnh để in lại)` : "";
+  $("histSub").textContent = done.length ? `Đơn đã xác nhận: ${done.length} (bấm vào đơn để xem, in lại hoặc cập nhật trạng thái)` : "";
   $("listHist").innerHTML = done.length ? shown.map(({ id, o }) => {
     const n = norm(o);
     return `<div class="hcard" data-id="${esc(id)}">
@@ -483,7 +543,7 @@ function render(force) {
       <img src="${billUrl(id)}" alt="Bill ${esc(n.code)}" loading="lazy" decoding="async">
     </div>`;
   }).join("") + (done.length > shown.length ? `<button class="more" id="btnMore">Xem thêm (${done.length - shown.length} đơn)</button>` : "")
-  : `<div class="empty"><div class="big">🕘</div>Chưa có đơn nào đã in</div>`;
+  : `<div class="empty"><div class="big">🕘</div>Chưa có đơn nào đã xác nhận</div>`;
 }
 
 function showTab(which) {
@@ -503,10 +563,40 @@ document.addEventListener("click", e => {
 
 /* ---- Cửa sổ chi tiết đơn ---- */
 let curId = null;
+function isDelivery(o) {
+  const d = String(o && o.delivery || "").toLowerCase();
+  return d.includes("giao") || d.includes("ship") || d.includes("delivery");
+}
 function setPrintLabel() {
   const printed = curId && orders[curId] && orders[curId].printed === true;
   $("btnPrint").textContent = printed ? "🖨 In lại" : "🖨 In đơn";
 }
+function updateWorkflowUI() {
+  const o = curId && orders[curId];
+  if (!o) return;
+  const delivery = isDelivery(o);
+  const confirmed = o.confirmed === true;
+  const completed = o.completed === true;
+  $("etaBox").hidden = !delivery || confirmed;
+  $("btnConfirm").hidden = confirmed;
+  $("btnReady").hidden = !delivery || !confirmed || completed;
+  $("btnPrint").hidden = false;
+  if (o.etaMinutes) $("etaMinutes").value = String(o.etaMinutes);
+  $("orderState").textContent = confirmed
+    ? (o.customerStatus || (completed ? "Đơn đang giao đến khách" : "Quán đã xác nhận đơn"))
+    : (delivery ? "Chọn thời gian hoàn thành dự kiến rồi xác nhận đơn. Khách nên giữ màn hình để theo dõi trạng thái." : "Bấm xác nhận để chuyển đơn sang Lịch sử. Không cần in hóa đơn trước.");
+}
+let shopChatUnsub=null;
+function renderShopChat(messages){
+ const box=$("shopChatMessages"), rows=Object.values(messages||{}).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+ box.innerHTML=rows.map(m=>`<div style="margin:5px 0;text-align:${m.sender==="shop"?"right":"left"}"><span style="display:inline-block;padding:7px 10px;border-radius:10px;background:${m.sender==="shop"?"#fff0df":"#f2f2f2"};max-width:90%">${esc(m.text||"")}<small style="display:block;color:#888">${new Date(m.createdAt||Date.now()).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})}</small></span></div>`).join("");box.scrollTop=box.scrollHeight;
+}
+function startShopChat(id){
+ const o=orders[id], box=$("shopChat");box.style.display=isDelivery(o)?"block":"none";if(shopChatUnsub){shopChatUnsub();shopChatUnsub=null;}if(!isDelivery(o))return;
+ shopChatUnsub=onValue(ref(db,"chats/"+id),snap=>{const d=snap.val()||{};renderShopChat(d.messages||{});const closed=d.closed===true;$("shopChatInput").disabled=closed;$("shopChatSend").disabled=closed;$("shopChatClosed").style.display=closed?"block":"none";});
+}
+$("shopChatSend").onclick=async()=>{const id=curId,txt=$("shopChatInput").value.trim();if(!id||!txt)return;try{await push(ref(db,"chats/"+id+"/messages"),{sender:"shop",text:txt,createdAt:Date.now()});$("shopChatInput").value="";}catch(e){toast("Không gửi được tin nhắn: "+e.message);}};
+
 function openSheet(id) {
   if (!orders[id]) return;
   curId = id;
@@ -515,12 +605,58 @@ function openSheet(id) {
   $("shErr").textContent = "";
   $("btnPrint").disabled = false;
   setPrintLabel();
+  updateWorkflowUI();
+  startShopChat(id);
   $("sheetWrap").hidden = false;
 }
-function closeSheet() { $("sheetWrap").hidden = true; curId = null; }
+function closeSheet() { $("sheetWrap").hidden = true; curId = null; if(shopChatUnsub){shopChatUnsub();shopChatUnsub=null;} }
 $("shClose").onclick = closeSheet;
 $("sheetBack").onclick = closeSheet;
 
+$("btnConfirm").onclick = async () => {
+  const id = curId; if (!id || !orders[id]) return;
+  const o = orders[id], delivery = isDelivery(o);
+  const eta = delivery ? Number($("etaMinutes").value) || 15 : 0;
+  const now = Date.now();
+  const customerStatus = delivery
+    ? `Quán đã xác nhận sẽ hoàn thành trong ${eta} phút`
+    : "Quán đã xác nhận đơn";
+  $("btnConfirm").disabled = true;
+  try {
+    const fields = {
+      confirmed: true, confirmedAt: now, etaMinutes: eta,
+      estimatedReadyAt: delivery ? now + eta * 60000 : null,
+      customerStatus, status: customerStatus, stage: "confirmed"
+    };
+    await update(ref(db, "orders/" + id), fields);
+    await pushCustomerStatus(o, fields);
+    toast("Đã xác nhận đơn và chuyển vào Lịch sử");
+    closeSheet();
+  } catch (e) {
+    $("shErr").textContent = "Không xác nhận được đơn: " + e.message;
+    $("btnConfirm").disabled = false;
+  }
+};
+$("btnReady").onclick = async () => {
+  const id = curId; if (!id || !orders[id]) return;
+  const delivery = isDelivery(orders[id]);
+  $("btnReady").disabled = true;
+  try {
+    const customerStatus = delivery ? "Đơn đang giao đến khách" : "Đơn đã hoàn thành";
+    const fields = {
+      completed: true, completedAt: Date.now(), customerStatus,
+      status: customerStatus, stage: delivery ? "delivering" : "completed"
+    };
+    await update(ref(db, "orders/" + id), fields);
+    await pushCustomerStatus(orders[id], fields);
+    if (delivery) { await set(ref(db, "chats/" + id), {closed:true, deletedAt:Date.now(), messages:{}}); }
+    toast(delivery ? "Đã hoàn thành đơn và đóng chat" : "Đã cập nhật trạng thái đơn");
+    closeSheet();
+  } catch (e) {
+    $("shErr").textContent = "Không cập nhật được trạng thái: " + e.message;
+    $("btnReady").disabled = false;
+  }
+};
 $("btnPrint").onclick = async () => {
   const id = curId; if (!id) return;
   const b = $("btnPrint");
@@ -528,7 +664,7 @@ $("btnPrint").onclick = async () => {
   try {
     await doPrint(id, !(orders[id] && orders[id].printed === true));
     b.textContent = "✓ Đã in";
-    setTimeout(() => { if (curId === id) closeSheet(); }, 800);
+    setTimeout(() => { if (curId === id) { b.disabled = false; setPrintLabel(); } }, 800);
   } catch (e) {
     $("shErr").textContent = "Lỗi: " + e.message;
     b.disabled = false; setPrintLabel();
@@ -581,13 +717,32 @@ function alertNew() {
   try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
 }
 
+/* ---- Quản lý menu và giờ hoạt động ---- */
+let adminGroups=[], editingMenuId=null;
+function refreshAdminMenu(){
+ const sel=$("menuCategory"), keep=sel.value;sel.innerHTML=adminGroups.map((g,i)=>`<option value="${i}">${esc(g.group)}</option>`).join("");if(keep!=="")sel.value=keep;
+ const gi=Number(sel.value||0),g=adminGroups[gi];$("adminMenuList").innerHTML=g?(g.items||[]).map(it=>`<div style="display:flex;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid var(--vien)"><span style="flex:1;font-size:13px"><b>${esc(it.name)}</b><br>${money(it.price)} · ${it.available===false?"Hết hàng":"Đang bán"}</span><button class="tbtn" data-edit-menu="${esc(it.id)}">Sửa</button><button class="tbtn" data-del-menu="${esc(it.id)}">Xóa</button></div>`).join("")||"Chưa có món trong danh mục này":"Chưa có danh mục";
+}
+function clearMenuForm(){editingMenuId=null;$("menuFormTitle").textContent="Thêm món mới";["menuItemName","menuItemPrice","menuItemImage","menuItemDesc"].forEach(id=>$(id).value="");$("menuItemAvailable").checked=true;}
+async function loadAdminData(){
+ try{const [m,h]=await Promise.all([get(ref(db,"menu")),get(ref(db,"storeSettings"))]);adminGroups=m.exists()?m.val():[];adminGroups=Array.isArray(adminGroups)?adminGroups:[];refreshAdminMenu();const v=h.val()||{};$("shopMode").value=v.mode||"auto";$("shopOpenTime").value=v.openTime||"09:00";$("shopCloseTime").value=v.closeTime||"22:00";}catch(e){$("manageMsg").textContent="Không tải được dữ liệu: "+e.message;}
+}
+$("btnManage").onclick=async()=>{$("manageWrap").hidden=false;await loadAdminData();};
+const closeManage=()=>{$("manageWrap").hidden=true;};$("manageClose").onclick=closeManage;$("manageBack").onclick=closeManage;
+$("saveShopHours").onclick=async()=>{try{await set(ref(db,"storeSettings"),{mode:$("shopMode").value,openTime:$("shopOpenTime").value||"09:00",closeTime:$("shopCloseTime").value||"22:00",updatedAt:Date.now()});toast("Đã lưu giờ hoạt động");}catch(e){$("manageMsg").textContent="Lỗi lưu giờ: "+e.message;}};
+$("menuCategory").onchange=refreshAdminMenu;
+$("adminMenuList").onclick=e=>{const edit=e.target.closest("[data-edit-menu]"),del=e.target.closest("[data-del-menu]");const gi=Number($("menuCategory").value||0);if(edit){const it=adminGroups[gi].items.find(x=>String(x.id)===edit.dataset.editMenu);if(!it)return;editingMenuId=it.id;$("menuFormTitle").textContent="Sửa món";$("menuItemName").value=it.name;$("menuItemPrice").value=it.price;$("menuItemImage").value=it.img||"";$("menuItemDesc").value=it.desc||"";$("menuItemAvailable").checked=it.available!==false;}if(del&&confirm("Bạn chắc chắn muốn xóa món này?")){adminGroups[gi].items=adminGroups[gi].items.filter(x=>String(x.id)!==del.dataset.delMenu);set(ref(db,"menu"),adminGroups).then(()=>{refreshAdminMenu();toast("Đã xóa món");}).catch(err=>toast("Lỗi: "+err.message));}};
+$("saveMenuItem").onclick=async()=>{const gi=Number($("menuCategory").value||0),name=$("menuItemName").value.trim(),price=Number($("menuItemPrice").value);if(!adminGroups[gi]||!name||!Number.isFinite(price)||price<0){$("manageMsg").textContent="Vui lòng nhập tên món và giá hợp lệ.";return;}const item={id:editingMenuId||("m"+Date.now()),name,price,img:$("menuItemImage").value.trim(),desc:$("menuItemDesc").value.trim(),available:$("menuItemAvailable").checked};const arr=adminGroups[gi].items||(adminGroups[gi].items=[]);const ix=arr.findIndex(x=>String(x.id)===String(editingMenuId));if(ix>=0)arr[ix]=item;else arr.push(item);try{await set(ref(db,"menu"),adminGroups);clearMenuForm();refreshAdminMenu();toast("Đã lưu menu");}catch(e){$("manageMsg").textContent="Lỗi lưu menu: "+e.message;}};
+$("cancelMenuEdit").onclick=clearMenuForm;
+$("addMenuCategory").onclick=async()=>{const name=prompt("Tên danh mục mới:");if(!name||!name.trim())return;adminGroups.push({group:name.trim(),items:[]});try{await set(ref(db,"menu"),adminGroups);refreshAdminMenu();$("menuCategory").value=String(adminGroups.length-1);}catch(e){toast("Không thêm được danh mục: "+e.message);}};
+
 /* ---- Nhận đơn realtime từ Firebase ---- */
 onValue(query(ref(db, "orders"), limitToLast(100)), snap => {
   const val = snap.val() || {};
   const before = new Set(Object.keys(orders));
   Object.keys(orders).forEach(k => delete orders[k]);
   Object.entries(val).forEach(([k, v]) => { if (v && typeof v === "object") orders[k] = v; });
-  const fresh = Object.keys(orders).filter(id => !before.has(id) && orders[id].printed !== true);
+  const fresh = Object.keys(orders).filter(id => !before.has(id) && orders[id].confirmed !== true);
   $("bnDb").hidden = true;
   if (loaded && fresh.length) alertNew();
   loaded = true;
