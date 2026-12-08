@@ -78,6 +78,11 @@
   .btn.line{background:#fff;color:var(--nau);border:2px solid var(--nau);font-size:15px;flex:none;padding:13px 14px}
   .btn[hidden]{display:none}
 
+  .opt{padding:12px 4px;border-bottom:1px solid var(--vien);font-size:16px;line-height:1.4}
+  .opt label{display:flex;align-items:center;gap:12px}
+  .opt input[type=checkbox]{width:24px;height:24px;accent-color:var(--cam);flex:none}
+  .opt select{width:100%;margin-top:8px;padding:12px;font-size:16px;border:1px solid var(--vien);border-radius:10px;background:#fff}
+  .hint{font-size:13px;color:var(--xam);padding:10px 4px 4px}
   #toast{position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:40;background:#2b1a0e;color:#fff;border-radius:10px;padding:11px 14px;font-size:14px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 </style>
 </head>
@@ -91,6 +96,7 @@
   <div class="tools">
     <button class="tbtn" id="btnConnect">Kết nối máy in</button>
     <button class="tbtn ghost" id="btnTest">In thử</button>
+    <button class="tbtn ghost" id="btnSet" aria-label="Cài đặt in">⚙</button>
     <label class="sw"><input type="checkbox" id="auto" checked><i></i>Tự động in</label>
   </div>
 </header>
@@ -121,6 +127,29 @@
     <div class="sbtns">
       <button class="btn line" id="btnConn2" hidden>Kết nối máy in</button>
       <button class="btn" id="btnPrint">🖨 In đơn</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap" id="setWrap" hidden>
+  <div class="backdrop" id="setBack"></div>
+  <div class="sheet">
+    <div class="shead"><b>Cài đặt in</b><button id="setClose" aria-label="Đóng">✕</button></div>
+    <div class="sbody">
+      <div class="opt"><label><input type="checkbox" id="optFlip"> Lật ngang (dùng khi chữ bị ngược trái–phải)</label></div>
+      <div class="opt"><label><input type="checkbox" id="optRot"> Xoay 180° (dùng khi bill bị lộn đầu xuống)</label></div>
+      <div class="opt">Tốc độ gửi lệnh in
+        <select id="optSpeed">
+          <option value="fast">Nhanh</option>
+          <option value="mid">Vừa (khuyên dùng)</option>
+          <option value="slow">Chậm (dùng khi bill in bị cụt)</option>
+        </select>
+      </div>
+      <div class="hint">Đổi xong bấm <b>In thử</b> để kiểm tra. Cài đặt được nhớ trên máy này.</div>
+    </div>
+    <div class="sbtns">
+      <button class="btn line" id="setTest">In thử</button>
+      <button class="btn" id="setOk">Xong</button>
     </div>
   </div>
 </div>
@@ -164,7 +193,16 @@ const SERVICES = [
   "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
   "0000ae30-0000-1000-8000-00805f9b34fb"
 ];
-let device = null, writer = null, chunk = 100, reconnecting = false;
+let device = null, writer = null, reconnecting = false;
+const SPEEDS = {
+  fast: { chunk: 100, delay: 20, band: 200, pause: 0,   resp: false },
+  mid:  { chunk: 80,  delay: 25, band: 100, pause: 150, resp: true  },
+  slow: { chunk: 20,  delay: 40, band: 48,  pause: 300, resp: true  }
+};
+const cfg = { flip: false, rot: false, speed: "mid" };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem("cfg") || "{}")); } catch (e) {}
+if (!SPEEDS[cfg.speed]) cfg.speed = "mid";
+const saveCfg = () => { try { localStorage.setItem("cfg", JSON.stringify(cfg)); } catch (e) {} };
 const attempted = new Set();
 
 function setPrinter(ok, text) {
@@ -219,16 +257,21 @@ async function ensureConnected() {
 }
 
 async function sendBytes(bytes) {
+  const sp = SPEEDS[cfg.speed];
+  let chunk = sp.chunk;
+  let resp = sp.resp && !!writer.properties.write;
   let i = 0;
   while (i < bytes.length) {
     const part = bytes.slice(i, i + chunk);
     try {
-      if (writer.properties.writeWithoutResponse) await writer.writeValueWithoutResponse(part);
-      else await writer.writeValue(part);
+      if (resp) await writer.writeValueWithResponse(part);
+      else if (writer.properties.writeWithoutResponse) await writer.writeValueWithoutResponse(part);
+      else await writer.writeValueWithResponse(part);
       i += part.length;
-      await sleep(chunk > 60 ? 20 : 12);
+      await sleep(sp.delay);
     } catch (e) {
-      if (chunk > 20) { chunk = Math.max(20, Math.floor(chunk / 2)); await sleep(50); }
+      if (resp) { resp = false; await sleep(50); }
+      else if (chunk > 20) { chunk = Math.max(20, Math.floor(chunk / 2)); await sleep(50); }
       else throw e;
     }
   }
@@ -302,21 +345,24 @@ function renderReceipt(o) {
   return out;
 }
 
-function canvasToEscpos(cv) {
+function escposParts(cv, BAND) {
   const w = cv.width, h = cv.height, bpr = w / 8;
   const data = cv.getContext("2d").getImageData(0, 0, w, h).data;
   const parts = [new Uint8Array([0x1b, 0x40])];
-  const BAND = 200;
+  const mirrorX = cfg.flip !== cfg.rot;      // lật ngang, hoặc xoay 180 độ = lật ngang + lật dọc
   for (let y0 = 0; y0 < h; y0 += BAND) {
     const bh = Math.min(BAND, h - y0);
     const buf = new Uint8Array(8 + bpr * bh);
     buf.set([0x1d, 0x76, 0x30, 0x00, bpr & 255, bpr >> 8, bh & 255, bh >> 8]);
     let p = 8;
     for (let y = 0; y < bh; y++) {
+      const sy = cfg.rot ? h - 1 - (y0 + y) : y0 + y;
       for (let xb = 0; xb < bpr; xb++) {
         let b = 0;
         for (let bit = 0; bit < 8; bit++) {
-          const i = ((y0 + y) * w + xb * 8 + bit) * 4;
+          const x = xb * 8 + bit;
+          const sx = mirrorX ? w - 1 - x : x;
+          const i = (sy * w + sx) * 4;
           const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
           if (lum < 150) b |= 0x80 >> bit;
         }
@@ -326,10 +372,15 @@ function canvasToEscpos(cv) {
     parts.push(buf);
   }
   parts.push(new Uint8Array([0x1b, 0x64, 0x04]));
-  let total = 0; parts.forEach(a => total += a.length);
-  const all = new Uint8Array(total); let off = 0;
-  parts.forEach(a => { all.set(a, off); off += a.length; });
-  return all;
+  return parts;
+}
+
+async function printCanvas(cv) {
+  const sp = SPEEDS[cfg.speed];
+  for (const part of escposParts(cv, sp.band)) {
+    await sendBytes(part);
+    if (sp.pause) await sleep(sp.pause);
+  }
 }
 
 /* ================= Dữ liệu đơn ================= */
@@ -362,7 +413,7 @@ function doPrint(id, mark) {
     const o = orders[id];
     if (!o) throw new Error("Không tìm thấy đơn");
     await ensureConnected();
-    await sendBytes(canvasToEscpos(renderReceipt(norm(o))));
+    await printCanvas(renderReceipt(norm(o)));
     if (mark) await update(ref(db, "orders/" + id), { printed: true, printedAt: Date.now() });
   };
   const p = printChain.then(run);
@@ -494,14 +545,24 @@ $("btnConn2").onclick = userConnect;
 $("btnTest").onclick = async () => {
   try {
     await ensureConnected();
-    await sendBytes(canvasToEscpos(renderReceipt(norm({
+    await printCanvas(renderReceipt(norm({
       code: "TEST-0001", timeText: new Date().toLocaleString("vi-VN"), customer: "Khách thử", phone: "0123456789",
       items: [{ name: "Cơm Gà Mắm Tỏi (Gà Viên Rán)", qty: 1, price: 30000 }, { name: "Cơm Gà Viên Bơ Tỏi (Gà Viên Rán)", qty: 1, price: 30000 }],
       total: 60000, status: "IN THỬ"
-    }))));
+    })));
     toast("Đã gửi lệnh in thử");
   } catch (e) { toast("Lỗi in thử: " + e.message); }
 };
+
+/* ---- Cài đặt in ---- */
+$("optFlip").checked = cfg.flip; $("optRot").checked = cfg.rot; $("optSpeed").value = cfg.speed;
+$("optFlip").onchange = () => { cfg.flip = $("optFlip").checked; saveCfg(); };
+$("optRot").onchange = () => { cfg.rot = $("optRot").checked; saveCfg(); };
+$("optSpeed").onchange = () => { cfg.speed = $("optSpeed").value; saveCfg(); };
+$("btnSet").onclick = () => { $("setWrap").hidden = false; };
+const closeSet = () => { $("setWrap").hidden = true; };
+$("setClose").onclick = closeSet; $("setOk").onclick = closeSet; $("setBack").onclick = closeSet;
+$("setTest").onclick = () => $("btnTest").click();
 
 /* ---- Âm báo khi có đơn mới ---- */
 let actx = null;
