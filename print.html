@@ -2,30 +2,134 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ry House - In đơn</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f58220">
+<title>Ry House - Nhận đơn và in</title>
 <style>
-  body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#111;color:#eee}
-  h1{font-size:20px;margin:0 0 12px}
-  button{font-size:18px;padding:14px 18px;margin:6px 6px 6px 0;border:0;border-radius:10px;background:#2e7d32;color:#fff}
-  button.sec{background:#444}
-  #status{margin:12px 0;padding:10px;border-radius:8px;background:#222}
-  #log{font-size:13px;color:#aaa;white-space:pre-wrap;max-height:50vh;overflow:auto}
-  canvas{max-width:100%;background:#fff;margin-top:8px}
+  :root{--cam:#f58220;--nau:#5a2d0c;--nen:#fff7ee;--xam:#8a7a6d;--xanh:#1e9e4a;--do:#c0392b;--vien:#ead9c6}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--nen);color:#2b1a0e;display:flex;flex-direction:column;overflow:hidden}
+  button{font-family:inherit;cursor:pointer}
+
+  header{background:var(--cam);color:#fff;padding:10px 14px 12px;padding-top:calc(10px + env(safe-area-inset-top));flex:none}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .top h1{margin:0;font-size:18px;letter-spacing:.3px}
+  .chip{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.2);padding:5px 10px;border-radius:999px;font-size:12.5px;font-weight:600;max-width:60%}
+  .chip span#pstat{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dot{width:10px;height:10px;border-radius:50%;flex:none;background:#ffd0d0}
+  .dot.on{background:#7dff9f}
+  .tools{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .tbtn{border:0;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:700;background:#fff;color:var(--nau)}
+  .tbtn.ghost{background:rgba(255,255,255,.22);color:#fff}
+  .sw{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-left:auto;user-select:none}
+  .sw input{display:none}
+  .sw i{width:44px;height:26px;border-radius:999px;background:rgba(0,0,0,.28);position:relative;transition:.2s;flex:none}
+  .sw i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+  .sw input:checked + i{background:var(--xanh)}
+  .sw input:checked + i::after{left:21px}
+
+  main{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+  .pane{padding:12px 12px 24px;max-width:560px;margin:0 auto}
+  .pane[hidden]{display:none}
+  .banner{background:#fff3d6;border:1px solid #f0d28a;color:#5a3d00;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;margin-bottom:10px}
+  .banner[hidden]{display:none}
+  .sub{font-size:13px;color:var(--xam);margin:2px 2px 10px}
+
+  .card{display:block;width:100%;text-align:left;background:#fff;border:0;border-left:5px solid var(--cam);border-radius:12px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(90,45,12,.1);color:inherit}
+  .card:active{background:#fff1e0}
+  .c1{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .c1 b{font-size:18px;color:var(--nau)}
+  .c1 .tot{font-weight:800;color:var(--cam);font-size:16px}
+  .cname{font-size:16px;font-weight:700;margin-top:4px;color:#2b1a0e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .c2{font-size:13px;color:var(--xam);margin-top:3px}
+  .c3{font-size:12px;font-weight:700;color:var(--do);margin-top:6px}
+  .empty{text-align:center;color:var(--xam);padding:60px 10px;font-size:15px;line-height:1.6}
+  .empty .big{font-size:44px}
+
+  .hcard{background:#fff;border-radius:12px;padding:10px;margin-bottom:12px;box-shadow:0 1px 4px rgba(90,45,12,.1)}
+  .hhead{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:8px;color:var(--xam)}
+  .hhead b{color:var(--nau);font-size:15px}
+  .hname{font-size:15px;font-weight:700;margin:-2px 0 8px}
+  .hcard img{display:block;width:100%;max-width:384px;margin:0 auto;border:1px solid var(--vien);border-radius:6px;background:#fff}
+  .more{width:100%;border:2px solid var(--nau);background:#fff;color:var(--nau);border-radius:12px;padding:12px;font-size:15px;font-weight:700}
+
+  nav{flex:none;display:flex;background:#fff;box-shadow:0 -2px 10px rgba(0,0,0,.12);padding-bottom:env(safe-area-inset-bottom)}
+  nav button{flex:1;border:0;background:none;padding:10px 4px 9px;font-size:13px;font-weight:700;color:var(--xam);display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+  nav button .ic{font-size:22px;line-height:1}
+  nav button.act{color:var(--cam)}
+  nav button.act::before{content:"";position:absolute;top:0;left:25%;right:25%;height:3px;border-radius:0 0 3px 3px;background:var(--cam)}
+  .badge{position:absolute;top:4px;left:calc(50% + 10px);background:var(--do);color:#fff;border-radius:999px;font-size:12px;min-width:20px;height:20px;padding:0 6px;display:flex;align-items:center;justify-content:center}
+  .badge[hidden]{display:none}
+
+  .wrap{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center}
+  .wrap[hidden]{display:none}
+  .backdrop{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+  .sheet{position:relative;background:var(--nen);width:100%;max-width:560px;max-height:92%;border-radius:18px 18px 0 0;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+  .shead{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 8px}
+  .shead b{font-size:18px;color:var(--nau)}
+  .shead button{border:0;background:#eadfd2;color:var(--nau);width:34px;height:34px;border-radius:50%;font-size:16px}
+  .sbody{overflow:auto;padding:4px 16px 8px}
+  .sbody img{display:block;width:100%;max-width:384px;margin:0 auto;border:1px solid var(--vien);border-radius:6px;background:#fff}
+  .serr{color:var(--do);font-size:13px;font-weight:600;padding:0 16px;min-height:0}
+  .sbtns{display:flex;gap:8px;padding:10px 16px 14px}
+  .btn{flex:1;border:0;border-radius:12px;padding:15px;font-size:17px;font-weight:800;background:var(--xanh);color:#fff}
+  .btn:disabled{background:#9bbfa7}
+  .btn.line{background:#fff;color:var(--nau);border:2px solid var(--nau);font-size:15px;flex:none;padding:13px 14px}
+  .btn[hidden]{display:none}
+
+  #toast{position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:40;background:#2b1a0e;color:#fff;border-radius:10px;padding:11px 14px;font-size:14px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 </style>
 </head>
 <body>
-<h1>Ry House OPPA - Nhận đơn &amp; in</h1>
-<button id="btnConnect">1. Kết nối máy in</button>
-<button id="btnStart" class="sec">2. Bắt đầu nhận đơn</button>
-<button id="btnTest" class="sec">In thử</button>
-<div id="status">Chưa kết nối máy in</div>
-<div id="log"></div>
-<canvas id="preview" width="384" height="10"></canvas>
+
+<header>
+  <div class="top">
+    <h1>Ry House OPPA</h1>
+    <div class="chip"><i class="dot" id="dot"></i><span id="pstat">Chưa kết nối máy in</span></div>
+  </div>
+  <div class="tools">
+    <button class="tbtn" id="btnConnect">Kết nối máy in</button>
+    <button class="tbtn ghost" id="btnTest">In thử</button>
+    <label class="sw"><input type="checkbox" id="auto" checked><i></i>Tự động in</label>
+  </div>
+</header>
+
+<main>
+  <section class="pane" id="paneNew">
+    <div class="banner" id="bnNoPrinter" hidden>Chưa kết nối máy in. Bấm <b>Kết nối máy in</b> ở trên, đơn mới sẽ tự in sau khi kết nối.</div>
+    <div class="banner" id="bnDb" hidden></div>
+    <div id="listNew"></div>
+  </section>
+  <section class="pane" id="paneHist" hidden>
+    <div class="sub" id="histSub"></div>
+    <div id="listHist"></div>
+  </section>
+</main>
+
+<nav>
+  <button id="tabNew" class="act"><span class="ic">🧾</span>Chưa in<span class="badge" id="badge" hidden>0</span></button>
+  <button id="tabHist"><span class="ic">🕘</span>Lịch sử</button>
+</nav>
+
+<div class="wrap" id="sheetWrap" hidden>
+  <div class="backdrop" id="sheetBack"></div>
+  <div class="sheet">
+    <div class="shead"><b id="shCode"></b><button id="shClose" aria-label="Đóng">✕</button></div>
+    <div class="sbody"><img id="shImg" alt="Ảnh bill"></div>
+    <div class="serr" id="shErr"></div>
+    <div class="sbtns">
+      <button class="btn line" id="btnConn2" hidden>Kết nối máy in</button>
+      <button class="btn" id="btnPrint">🖨 In đơn</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-import { getDatabase, ref, onChildAdded, query, limitToLast, update }
+import { getDatabase, ref, query, limitToLast, onValue, update }
   from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 
 const firebaseConfig = {
@@ -38,10 +142,19 @@ const firebaseConfig = {
 const db = getDatabase(initializeApp(firebaseConfig));
 
 const $ = id => document.getElementById(id);
-const log = m => { $("log").textContent = new Date().toLocaleTimeString("vi-VN") + "  " + m + "\n" + $("log").textContent; };
-const setStatus = m => { $("status").textContent = m; };
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = n => Number(n || 0).toLocaleString("vi-VN") + "đ";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const AUTO_MAX_AGE = 6 * 3600 * 1000;   // chỉ tự in đơn tạo trong 6 giờ gần nhất
+const HIST_STEP = 30;
 
-/* ---------- Bluetooth (BLE) ---------- */
+let toastTimer = null;
+function toast(m) {
+  const t = $("toast"); t.textContent = m; t.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = "none", 4500);
+}
+
+/* ================= Bluetooth (BLE) ================= */
 const SERVICES = [
   "000018f0-0000-1000-8000-00805f9b34fb",
   "0000ff00-0000-1000-8000-00805f9b34fb",
@@ -51,109 +164,144 @@ const SERVICES = [
   "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
   "0000ae30-0000-1000-8000-00805f9b34fb"
 ];
-let device = null, writer = null;
+let device = null, writer = null, chunk = 100, reconnecting = false;
+const attempted = new Set();
+
+function setPrinter(ok, text) {
+  $("dot").className = "dot" + (ok ? " on" : "");
+  $("pstat").textContent = text;
+  $("btnConnect").textContent = ok ? "Đổi máy in" : "Kết nối máy in";
+  $("bnNoPrinter").hidden = ok;
+  $("btnConn2").hidden = ok;
+}
 
 async function connectPrinter() {
-  if (!navigator.bluetooth) { setStatus("Trình duyệt không hỗ trợ Bluetooth. Hãy dùng Chrome trên Android."); return; }
-  device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES });
-  device.addEventListener("gattserverdisconnected", () => { writer = null; setStatus("Mất kết nối máy in - bấm 'Kết nối máy in' lại"); });
+  if (!navigator.bluetooth) throw new Error("Trình duyệt không hỗ trợ Bluetooth. Hãy dùng Chrome trên Android.");
+  const d = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES });
+  if (device && device !== d) { try { device.gatt.disconnect(); } catch (e) {} }
+  device = d;
+  device.addEventListener("gattserverdisconnected", onDisc);
   await openGatt();
 }
+
 async function openGatt() {
   const server = await device.gatt.connect();
   const services = await server.getPrimaryServices();
-  writer = null;
+  let w = null;
   for (const s of services) {
     const chars = await s.getCharacteristics();
-    for (const c of chars) {
-      if (c.properties.write || c.properties.writeWithoutResponse) { writer = c; break; }
-    }
-    if (writer) break;
+    for (const c of chars) { if (c.properties.write || c.properties.writeWithoutResponse) { w = c; break; } }
+    if (w) break;
   }
-  if (!writer) throw new Error("Không tìm thấy kênh ghi của máy in (có thể là Bluetooth thường, không phải BLE)");
-  setStatus("Đã kết nối: " + (device.name || "may in"));
-  log("Kết nối máy in: " + (device.name || ""));
+  if (!w) throw new Error("Không tìm thấy kênh in của máy (có thể là Bluetooth thường, không phải BLE)");
+  writer = w;
+  setPrinter(true, "Đã nối: " + (device.name || "máy in"));
+  attempted.clear();
+  runAuto();
 }
+
+async function onDisc() {
+  writer = null;
+  setPrinter(false, "Mất kết nối máy in");
+  if (reconnecting || !device) return;
+  reconnecting = true;
+  for (let i = 0; i < 3 && !writer; i++) {
+    await sleep(2000);
+    try { await openGatt(); } catch (e) {}
+  }
+  reconnecting = false;
+}
+
 async function ensureConnected() {
-  if (writer && device.gatt.connected) return;
-  if (device) { try { await openGatt(); return; } catch (e) { log("Nối lại thất bại: " + e.message); } }
+  if (writer && device && device.gatt.connected) return;
+  if (device) { try { await openGatt(); return; } catch (e) {} }
   throw new Error("Chưa kết nối máy in");
 }
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+
 async function sendBytes(bytes) {
-  const CH = 100;
-  for (let i = 0; i < bytes.length; i += CH) {
-    const part = bytes.slice(i, i + CH);
-    if (writer.properties.writeWithoutResponse) await writer.writeValueWithoutResponse(part);
-    else await writer.writeValue(part);
-    await sleep(25);
+  let i = 0;
+  while (i < bytes.length) {
+    const part = bytes.slice(i, i + chunk);
+    try {
+      if (writer.properties.writeWithoutResponse) await writer.writeValueWithoutResponse(part);
+      else await writer.writeValue(part);
+      i += part.length;
+      await sleep(chunk > 60 ? 20 : 12);
+    } catch (e) {
+      if (chunk > 20) { chunk = Math.max(20, Math.floor(chunk / 2)); await sleep(50); }
+      else throw e;
+    }
   }
 }
 
-/* ---------- Ve hoa don thanh anh 58mm (384 diem) ---------- */
-const W = 384, PAD = 8;
-const money = n => Number(n || 0).toLocaleString("vi-VN") + "d";
+/* ================= Vẽ hóa đơn 58mm (384 điểm) ================= */
+const W = 384, PAD = 10;
 
-function wrap(ctx, text, maxW) {
+function wrapText(ctx, text, maxW) {
   const words = String(text).split(/\s+/), lines = []; let cur = "";
   for (const w of words) {
     const t = cur ? cur + " " + w : w;
     if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
   }
   if (cur) lines.push(cur);
-  return lines;
+  return lines.length ? lines : [""];
 }
 
 function renderReceipt(o) {
   const c = document.createElement("canvas");
-  c.width = W; c.height = 3000;
+  c.width = W; c.height = 4000;
   const ctx = c.getContext("2d");
   ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, c.height);
-  ctx.fillStyle = "#000"; ctx.textBaseline = "top";
-  let y = 6;
-  const font = (px, bold) => ctx.font = (bold ? "bold " : "") + px + "px Arial, sans-serif";
-  const center = (t, px, bold) => { font(px, bold); ctx.textAlign = "center"; ctx.fillText(t, W / 2, y); y += px + 6; };
-  const left = (t, px, bold) => { font(px, bold); ctx.textAlign = "left"; wrap(ctx, t, W - 2 * PAD).forEach(l => { ctx.fillText(l, PAD, y); y += px + 5; }); };
-  const row = (l, r, px, bold) => {
-    font(px, bold);
+  ctx.fillStyle = "#000"; ctx.strokeStyle = "#000"; ctx.textBaseline = "top";
+  let y = 10;
+  const F = (px, b) => { ctx.font = (b ? "bold " : "") + px + "px Arial, Roboto, sans-serif"; };
+  const center = (t, px, b) => { F(px, b); ctx.textAlign = "center"; wrapText(ctx, t, W - 2 * PAD).forEach(l => { ctx.fillText(l, W / 2, y); y += px + 6; }); };
+  const left = (t, px, b) => { F(px, b); ctx.textAlign = "left"; wrapText(ctx, t, W - 2 * PAD).forEach(l => { ctx.fillText(l, PAD, y); y += px + 5; }); };
+  const row = (l, r, px, b) => {
+    F(px, b);
     const rw = ctx.measureText(r).width;
-    const lines = wrap(ctx, l, W - 2 * PAD - rw - 10);
+    const lines = wrapText(ctx, l, W - 2 * PAD - rw - 10);
     lines.forEach((ln, i) => {
       ctx.textAlign = "left"; ctx.fillText(ln, PAD, y);
       if (i === lines.length - 1) { ctx.textAlign = "right"; ctx.fillText(r, W - PAD, y); }
       y += px + 5;
     });
   };
-  const dash = () => { ctx.fillRect(PAD, y + 2, W - 2 * PAD, 1); y += 10; };
+  const dash = () => {
+    y += 3; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(W - PAD, y); ctx.stroke(); ctx.setLineDash([]);
+    y += 10;
+  };
 
   center("Ry House OPPA", 28, true);
   center("HÓA ĐƠN ĐẶT MÓN", 20, true);
   dash();
-  left("Mã đơn: " + (o.code || ""), 20, true);
-  left("Thời gian: " + (o.timeText || ""), 18);
-  left("Khách: " + (o.customer || ""), 20);
-  left("SDT: " + (o.phone || ""), 20);
-  left(o.delivery || "Khách nhận tại quán", 20, true);
-  if (o.note) left("Ghi chú: " + o.note, 18);
+  left("Mã đơn: " + o.code, 20, true);
+  left("Thời gian: " + o.timeText, 18);
+  left("Khách: " + o.customer, 20);
+  left("SĐT: " + o.phone, 20);
+  left(o.delivery, 20, true);
+  if (o.note) left("Ghi chú: " + o.note, 19, true);
   dash();
-  (o.items || []).forEach(it => {
+  o.items.forEach(it => {
     left(it.name, 20, true);
     row(it.qty + " x " + money(it.price), money(it.qty * it.price), 20);
   });
   dash();
   row("TỔNG CỘNG", money(o.total), 26, true);
   y += 6;
-  if (o.status) { center(o.status, 18, false); }
+  if (o.status) center(o.status, 18, true);
   center("Cảm ơn quý khách!", 18, false);
-  y += 24;
+  y += 16;
 
   const out = document.createElement("canvas");
   out.width = W; out.height = y;
-  out.getContext("2d").drawImage(c, 0, 0);
+  const octx = out.getContext("2d");
+  octx.fillStyle = "#fff"; octx.fillRect(0, 0, W, y);
+  octx.drawImage(c, 0, 0);
   return out;
 }
 
-/* ---------- Chuyen anh thanh lenh ESC/POS ---------- */
 function canvasToEscpos(cv) {
   const w = cv.width, h = cv.height, bpr = w / 8;
   const data = cv.getContext("2d").getImageData(0, 0, w, h).data;
@@ -170,7 +318,7 @@ function canvasToEscpos(cv) {
         for (let bit = 0; bit < 8; bit++) {
           const i = ((y0 + y) * w + xb * 8 + bit) * 4;
           const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-          if (lum < 140) b |= 0x80 >> bit;
+          if (lum < 150) b |= 0x80 >> bit;
         }
         buf[p++] = b;
       }
@@ -179,57 +327,211 @@ function canvasToEscpos(cv) {
   }
   parts.push(new Uint8Array([0x1b, 0x64, 0x04]));
   let total = 0; parts.forEach(a => total += a.length);
-  const all = new Uint8Array(total); let o = 0;
-  parts.forEach(a => { all.set(a, o); o += a.length; });
+  const all = new Uint8Array(total); let off = 0;
+  parts.forEach(a => { all.set(a, off); off += a.length; });
   return all;
 }
 
-async function printOrder(o) {
-  const cv = renderReceipt(o);
-  const pv = $("preview"); pv.width = cv.width; pv.height = cv.height; pv.getContext("2d").drawImage(cv, 0, 0);
-  await ensureConnected();
-  await sendBytes(canvasToEscpos(cv));
+/* ================= Dữ liệu đơn ================= */
+const orders = {};
+let loaded = false;
+
+function norm(o) {
+  const items = Array.isArray(o.items) ? o.items : Object.values(o.items || {});
+  return {
+    code: o.code || "", timeText: o.timeText || "", customer: o.customer || "", phone: o.phone || "",
+    delivery: o.delivery || "Khách nhận tại quán", note: o.note || "", status: o.status || "",
+    items: items.map(i => ({ name: i.name, qty: Number(i.qty) || 0, price: Number(i.price) || 0 })),
+    total: Number(o.total) || 0
+  };
 }
 
-/* ---------- Hang doi in don moi ---------- */
-let queue = Promise.resolve();
-const seen = new Set();
-let wakeLock = null;
-
-function startListening() {
-  const q = query(ref(db, "orders"), limitToLast(30));
-  onChildAdded(q, snap => {
-    const o = snap.val(), id = snap.key;
-    if (!o || o.printed === true || seen.has(id)) return;
-    seen.add(id);
-    queue = queue.then(async () => {
-      try {
-        log("Đơn mới: " + (o.code || id));
-        await printOrder(o);
-        await update(ref(db, "orders/" + id), { printed: true, printedAt: Date.now() });
-        log("Đã in: " + (o.code || id));
-      } catch (e) {
-        seen.delete(id);
-        log("LỖI in " + (o.code || id) + ": " + e.message + " (sẽ thử lại sau 15 giây)");
-        setStatus("Lỗi in - kiểm tra máy in / kết nối lại");
-        setTimeout(() => { if (!seen.has(id)) { seen.add(id); queue = queue.then(() => printOrder(o).then(() => update(ref(db, "orders/" + id), { printed: true, printedAt: Date.now() })).catch(e2 => log("Vẫn lỗi: " + e2.message))); } }, 15000);
-      }
-    });
-  });
-  setStatus("Đang chờ đơn mới... (giữ màn hình/ứng dụng mở)");
-  log("Bắt đầu lắng nghe đơn mới");
+const billCache = new Map();
+function billUrl(id) {
+  const o = orders[id];
+  const key = id + "|" + JSON.stringify([o.code, o.timeText, o.customer, o.phone, o.delivery, o.note, o.status, o.items, o.total]);
+  let u = billCache.get(key);
+  if (!u) { u = renderReceipt(norm(o)).toDataURL("image/png"); billCache.set(key, u); }
+  return u;
 }
 
-$("btnConnect").onclick = () => connectPrinter().catch(e => { setStatus("Lỗi: " + e.message); log(e.message); });
-$("btnStart").onclick = async () => {
-  startListening();
-  try { wakeLock = await navigator.wakeLock.request("screen"); log("Giữ màn hình sáng"); } catch (e) {}
+/* ================= In ================= */
+let printChain = Promise.resolve();
+function doPrint(id, mark) {
+  const run = async () => {
+    const o = orders[id];
+    if (!o) throw new Error("Không tìm thấy đơn");
+    await ensureConnected();
+    await sendBytes(canvasToEscpos(renderReceipt(norm(o))));
+    if (mark) await update(ref(db, "orders/" + id), { printed: true, printedAt: Date.now() });
+  };
+  const p = printChain.then(run);
+  printChain = p.catch(() => {});
+  return p;
+}
+
+let autoOn = true;
+try { autoOn = localStorage.getItem("auto") !== "0"; } catch (e) {}
+$("auto").checked = autoOn;
+$("auto").onchange = () => {
+  autoOn = $("auto").checked;
+  try { localStorage.setItem("auto", autoOn ? "1" : "0"); } catch (e) {}
+  if (autoOn) runAuto();
 };
-$("btnTest").onclick = () => printOrder({
-  code: "TEST-0001", timeText: new Date().toLocaleString("vi-VN"), customer: "Khách thử", phone: "0123456789",
-  delivery: "Khách nhận tại quán", items: [{ name: "Cơm Gà Mắm Tỏi (Gà Viên Rán)", qty: 1, price: 30000 }, { name: "Cơm Gà Viên Bơ Tỏi (Gà Viên Rán)", qty: 1, price: 30000 }],
-  total: 60000, status: "In thử"
-}).catch(e => { setStatus("Lỗi in thử: " + e.message); log(e.message); });
+
+function runAuto() {
+  if (!autoOn || !writer || !loaded) return;
+  const now = Date.now();
+  Object.entries(orders)
+    .filter(([id, o]) => o.printed !== true && !attempted.has(id) && (!o.createdAt || now - o.createdAt < AUTO_MAX_AGE))
+    .sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0))
+    .forEach(([id]) => {
+      attempted.add(id);
+      doPrint(id, true).catch(e => toast("Lỗi in " + (orders[id] ? orders[id].code : id) + ": " + e.message));
+    });
+}
+
+/* ================= Giao diện ================= */
+let sig = "", histLimit = HIST_STEP;
+
+function render(force) {
+  const list = Object.entries(orders).map(([id, o]) => ({ id, o }))
+    .sort((a, b) => (b.o.createdAt || 0) - (a.o.createdAt || 0));
+  const un = list.filter(x => x.o.printed !== true);
+  const done = list.filter(x => x.o.printed === true);
+
+  $("badge").textContent = un.length; $("badge").hidden = un.length === 0;
+  document.title = (un.length ? "(" + un.length + ") " : "") + "Ry House - Nhận đơn và in";
+
+  const s = list.map(x => x.id + ":" + (x.o.printed === true ? 1 : 0)).join("|") + "#" + histLimit;
+  if (s === sig && !force) return;
+  sig = s;
+
+  $("listNew").innerHTML = un.length ? un.map(({ id, o }) => {
+    const n = norm(o), cnt = n.items.reduce((a, i) => a + i.qty, 0);
+    return `<button class="card" data-id="${esc(id)}">
+      <div class="c1"><b>${esc(n.code || id)}</b><span class="tot">${money(n.total)}</span></div>
+      <div class="cname">👤 ${esc(n.customer || "Khách")}</div>
+      <div class="c2">${esc(n.timeText)} · ${cnt} món</div>
+      ${n.status ? `<div class="c3">${esc(n.status)}</div>` : ""}
+    </button>`;
+  }).join("") : `<div class="empty"><div class="big">✅</div>Không có đơn nào chờ in<br>Đơn mới sẽ hiện ở đây</div>`;
+
+  const shown = done.slice(0, histLimit);
+  $("histSub").textContent = done.length ? `Đơn đã in: ${done.length} (mới nhất ở trên, bấm vào ảnh để in lại)` : "";
+  $("listHist").innerHTML = done.length ? shown.map(({ id, o }) => {
+    const n = norm(o);
+    return `<div class="hcard" data-id="${esc(id)}">
+      <div class="hhead"><b>${esc(n.code || id)}</b><span>${esc(n.timeText)}</span></div>
+      <div class="hname">👤 ${esc(n.customer || "Khách")}</div>
+      <img src="${billUrl(id)}" alt="Bill ${esc(n.code)}" loading="lazy" decoding="async">
+    </div>`;
+  }).join("") + (done.length > shown.length ? `<button class="more" id="btnMore">Xem thêm (${done.length - shown.length} đơn)</button>` : "")
+  : `<div class="empty"><div class="big">🕘</div>Chưa có đơn nào đã in</div>`;
+}
+
+function showTab(which) {
+  const isNew = which === "new";
+  $("paneNew").hidden = !isNew; $("paneHist").hidden = isNew;
+  $("tabNew").classList.toggle("act", isNew); $("tabHist").classList.toggle("act", !isNew);
+  document.querySelector("main").scrollTop = 0;
+}
+$("tabNew").onclick = () => showTab("new");
+$("tabHist").onclick = () => showTab("hist");
+
+document.addEventListener("click", e => {
+  if (e.target.id === "btnMore") { histLimit += HIST_STEP; render(true); return; }
+  const el = e.target.closest("[data-id]");
+  if (el && (el.closest("#listNew") || el.closest("#listHist"))) openSheet(el.dataset.id);
+});
+
+/* ---- Cửa sổ chi tiết đơn ---- */
+let curId = null;
+function setPrintLabel() {
+  const printed = curId && orders[curId] && orders[curId].printed === true;
+  $("btnPrint").textContent = printed ? "🖨 In lại" : "🖨 In đơn";
+}
+function openSheet(id) {
+  if (!orders[id]) return;
+  curId = id;
+  $("shCode").textContent = orders[id].code || id;
+  $("shImg").src = billUrl(id);
+  $("shErr").textContent = "";
+  $("btnPrint").disabled = false;
+  setPrintLabel();
+  $("sheetWrap").hidden = false;
+}
+function closeSheet() { $("sheetWrap").hidden = true; curId = null; }
+$("shClose").onclick = closeSheet;
+$("sheetBack").onclick = closeSheet;
+
+$("btnPrint").onclick = async () => {
+  const id = curId; if (!id) return;
+  const b = $("btnPrint");
+  b.disabled = true; b.textContent = "Đang in…"; $("shErr").textContent = "";
+  try {
+    await doPrint(id, !(orders[id] && orders[id].printed === true));
+    b.textContent = "✓ Đã in";
+    setTimeout(() => { if (curId === id) closeSheet(); }, 800);
+  } catch (e) {
+    $("shErr").textContent = "Lỗi: " + e.message;
+    b.disabled = false; setPrintLabel();
+  }
+};
+
+/* ---- Kết nối, in thử, giữ màn hình ---- */
+let wakeLock = null;
+async function requestWake() { try { wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && writer) requestWake(); });
+
+async function userConnect() {
+  try { await connectPrinter(); requestWake(); toast("Đã kết nối máy in"); }
+  catch (e) { if (e.name !== "NotFoundError") toast("Lỗi kết nối: " + e.message); }
+}
+$("btnConnect").onclick = userConnect;
+$("btnConn2").onclick = userConnect;
+
+$("btnTest").onclick = async () => {
+  try {
+    await ensureConnected();
+    await sendBytes(canvasToEscpos(renderReceipt(norm({
+      code: "TEST-0001", timeText: new Date().toLocaleString("vi-VN"), customer: "Khách thử", phone: "0123456789",
+      items: [{ name: "Cơm Gà Mắm Tỏi (Gà Viên Rán)", qty: 1, price: 30000 }, { name: "Cơm Gà Viên Bơ Tỏi (Gà Viên Rán)", qty: 1, price: 30000 }],
+      total: 60000, status: "IN THỬ"
+    }))));
+    toast("Đã gửi lệnh in thử");
+  } catch (e) { toast("Lỗi in thử: " + e.message); }
+};
+
+/* ---- Âm báo khi có đơn mới ---- */
+let actx = null;
+document.addEventListener("click", () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {} });
+function alertNew() {
+  try {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.connect(g); g.connect(actx.destination); o.frequency.value = 880; g.gain.value = 0.15;
+    o.start(); o.stop(actx.currentTime + 0.25);
+  } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
+}
+
+/* ---- Nhận đơn realtime từ Firebase ---- */
+onValue(query(ref(db, "orders"), limitToLast(100)), snap => {
+  const val = snap.val() || {};
+  const before = new Set(Object.keys(orders));
+  Object.keys(orders).forEach(k => delete orders[k]);
+  Object.entries(val).forEach(([k, v]) => { if (v && typeof v === "object") orders[k] = v; });
+  const fresh = Object.keys(orders).filter(id => !before.has(id) && orders[id].printed !== true);
+  $("bnDb").hidden = true;
+  if (loaded && fresh.length) alertNew();
+  loaded = true;
+  render();
+  runAuto();
+}, err => {
+  $("bnDb").hidden = false;
+  $("bnDb").textContent = "Không đọc được dữ liệu đơn hàng: " + err.message;
+});
+render(true);
 </script>
 </body>
 </html>
