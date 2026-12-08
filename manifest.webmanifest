@@ -1,0 +1,15 @@
+{
+  "name": "Ry House - Nhận đơn và in",
+  "short_name": "RyHouse",
+  "description": "Nhận đơn hàng và in hóa đơn cho Ry House OPPA",
+  "start_url": "./print.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff7ee",
+  "theme_color": "#f58220",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
