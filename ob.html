@@ -1,0 +1,212 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Góc Giải Trí Của Ông Bà</title>
+<meta name="claude:search" content="Trang web nút bấm thật to cho người lớn tuổi: gọi video Facebook Messenger cho con cháu, gọi điện thoại tới một số quen, mở YouTube và xem kênh HTV3 trên MyTV. Có đồng hồ, ngày âm dương lịch dạng chữ lớn và phần cài đặt cho người nhà nhập số điện thoại, tài khoản Facebook, đường dẫn kênh.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&display=swap">
+<style>
+/* Layout: lời chào + đồng hồ to ở trên, lưới 2x2 nút khổng lồ, cài đặt ẩn dưới đáy */
+:root {
+  --bg: #f3efe6;
+  --surface: #fffdf8;
+  --fg: #1f2a24;
+  --muted: #5b675f;
+  --line: #d9d2c2;
+  --fb: #1f5fd1;
+  --call: #1e8a4c;
+  --yt: #c8261d;
+  --tv: #b4630a;
+  --on: #ffffff;
+  --focus: #f2b705;
+  --font: "Be Vietnam Pro", "Segoe UI", Roboto, Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #161b18; --surface: #20271f; --fg: #f1ede3; --muted: #b3bcb3; --line: #38423a;
+  --fb: #3a78e6; --call: #2aa55f; --yt: #e0433a; --tv: #d27b16; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #161b18; --surface: #20271f; --fg: #f1ede3; --muted: #b3bcb3; --line: #38423a;
+  --fb: #3a78e6; --call: #2aa55f; --yt: #e0433a; --tv: #d27b16; color-scheme: dark; }
+
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font);
+  font-size: 20px; line-height: 1.4;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 960px; margin: 0 auto; padding-block: 20px 32px; display: grid; gap: 20px; }
+
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; }
+.greet { font-size: clamp(26px, 5vw, 36px); font-weight: 800; margin: 0; text-wrap: balance; }
+.date { font-size: clamp(20px, 3.6vw, 26px); color: var(--muted); font-weight: 600; margin: 2px 0 0; }
+.clock { font-size: clamp(44px, 10vw, 72px); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1; }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+
+.big {
+  display: flex; align-items: center; gap: 20px; min-height: 150px;
+  padding: 22px 24px; border-radius: 22px; text-decoration: none; color: var(--on);
+  border: 0; font: inherit; text-align: left; cursor: pointer;
+  box-shadow: 0 6px 0 rgba(0,0,0,.22);
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.big:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(0,0,0,.22); }
+.big:focus-visible { outline: 5px solid var(--focus); outline-offset: 4px; }
+.big svg { width: 76px; height: 76px; flex: none; }
+.big .txt { display: grid; gap: 4px; min-width: 0; }
+.big strong { font-size: clamp(28px, 5.4vw, 38px); font-weight: 800; line-height: 1.15; }
+.big span { font-size: 20px; font-weight: 600; opacity: .95; overflow-wrap: anywhere; }
+.fb { background: var(--fb); } .call { background: var(--call); }
+.yt { background: var(--yt); } .tv { background: var(--tv); }
+
+.hint { margin: 0; font-size: 19px; color: var(--muted); text-align: center; }
+.hint b { color: var(--fg); font-variant-numeric: tabular-nums; letter-spacing: .03em; }
+
+.foot { display: flex; justify-content: center; }
+.gear { background: none; border: 1px solid var(--line); color: var(--muted); font: inherit; font-size: 16px;
+  padding: 8px 16px; border-radius: 999px; cursor: pointer; }
+.gear:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 20px; display: grid; gap: 16px; }
+.panel h2 { margin: 0; font-size: 24px; }
+.panel p.note { margin: 0; color: var(--muted); font-size: 16px; }
+.field { display: grid; gap: 6px; }
+.field label { font-weight: 700; font-size: 17px; }
+.field small { color: var(--muted); font-size: 15px; }
+.field input { font: inherit; font-size: 19px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--fg); width: 100%; box-sizing: border-box; min-width: 0; }
+.field input:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn { font: inherit; font-size: 18px; font-weight: 700; padding: 12px 20px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.btn.primary { background: var(--call); border-color: var(--call); color: var(--on); }
+.btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.saved { color: var(--call); font-weight: 700; align-self: center; }
+@media (prefers-reduced-motion: reduce) { .big { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <p class="greet" id="greet">Chào ông bà!</p>
+      <p class="date" id="date">Thứ Năm, ngày 10 tháng 12 năm 2026</p>
+    </div>
+    <div class="clock" id="clock" aria-label="Giờ hiện tại">13:00</div>
+  </header>
+
+  <main class="grid">
+    <a class="big fb" id="btnFb" href="https://m.me/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="16" width="36" height="32" rx="7" fill="#fff"/><path d="M44 28l14-9v26l-14-9z" fill="#fff"/></svg>
+      <div class="txt"><strong>Gọi Video</strong><span id="lblFb">Facebook với con cháu</span></div>
+    </a>
+    <a class="big call" id="btnCall" href="tel:" >
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#fff" d="M20 6c2 0 3 1 4 3l5 11c1 2 0 4-1 5l-5 4c3 7 9 13 16 16l4-5c1-1 3-2 5-1l11 5c2 1 3 2 3 4v8c0 3-2 5-5 5C29 61 3 35 3 11c0-3 2-5 5-5z"/></svg>
+      <div class="txt"><strong>Gọi Điện</strong><span id="lblCall">Chưa có số</span></div>
+    </a>
+    <a class="big yt" id="btnYt" href="https://www.youtube.com/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="12" width="56" height="40" rx="12" fill="#fff"/><path d="M27 23l15 9-15 9z" fill="var(--yt)"/></svg>
+      <div class="txt"><strong>Xem YouTube</strong><span>Ca nhạc, cải lương, phim</span></div>
+    </a>
+    <a class="big tv" id="btnTv" href="https://mytv.com.vn/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="14" width="56" height="36" rx="6" fill="#fff"/><path d="M22 4l10 10 10-10" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="20" y="52" width="24" height="5" rx="2" fill="#fff"/><text x="32" y="38" text-anchor="middle" font-size="14" font-weight="800" font-family="Arial" fill="var(--tv)">HTV3</text></svg>
+      <div class="txt"><strong>Xem Tivi</strong><span>Kênh HTV3 trên MyTV</span></div>
+    </a>
+  </main>
+
+  <p class="hint" id="hint" hidden>Nếu máy không tự gọi, hãy bấm số: <b id="hintNum"></b></p>
+
+  <div class="foot"><button class="gear" id="gear" type="button">⚙ Cài đặt (dành cho con cháu)</button></div>
+
+  <section class="panel" id="panel" hidden>
+    <h2>Cài đặt</h2>
+    <p class="note">Thông tin được lưu ngay trên máy này. Nhập một lần là ông bà dùng được mãi.</p>
+    <div class="field">
+      <label for="inName">Lời chào</label>
+      <input id="inName" placeholder="Ví dụ: Chào Bà Nội!">
+    </div>
+    <div class="field">
+      <label for="inPhone">Số điện thoại cần gọi</label>
+      <input id="inPhone" inputmode="tel" placeholder="Ví dụ: 0909 123 456">
+    </div>
+    <div class="field">
+      <label for="inPhoneName">Tên người nhận cuộc gọi</label>
+      <input id="inPhoneName" placeholder="Ví dụ: Con Hùng">
+    </div>
+    <div class="field">
+      <label for="inFb">Tài khoản Facebook của người nhận cuộc gọi video</label>
+      <input id="inFb" placeholder="Ví dụ: nguyenvanhung hoặc facebook.com/nguyenvanhung">
+      <small>Lấy tên đăng nhập trong đường dẫn trang cá nhân Facebook. Nút sẽ mở thẳng khung chat Messenger với người đó, ông bà chỉ cần bấm biểu tượng máy quay để gọi video.</small>
+    </div>
+    <div class="field">
+      <label for="inTv">Đường dẫn kênh HTV3 trên MyTV</label>
+      <input id="inTv" placeholder="https://mytv.com.vn/...">
+      <small>Mở mytv.com.vn, đăng nhập, bấm vào kênh HTV3 rồi chép đường dẫn trên thanh địa chỉ dán vào đây.</small>
+    </div>
+    <div class="row">
+      <button class="btn primary" id="save" type="button">Lưu</button>
+      <button class="btn" id="close" type="button">Đóng</button>
+      <span class="saved" id="savedMsg" hidden>Đã lưu</span>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var KEY = "gocGiaiTri.v1";
+  var defaults = { name: "Chào ông bà!", phone: "", phoneName: "", fb: "", tv: "https://mytv.com.vn/" };
+  function load() {
+    try { var s = JSON.parse(localStorage.getItem(KEY) || "{}"); return Object.assign({}, defaults, s); }
+    catch (e) { return Object.assign({}, defaults); }
+  }
+  function store(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
+  var $ = function (id) { return document.getElementById(id); };
+  var cfg = load();
+
+  function fbHandle(v) {
+    v = (v || "").trim();
+    v = v.replace(/^https?:\/\//, "").replace(/^(www\.|m\.)?(facebook\.com|fb\.com|m\.me)\//i, "");
+    var m = v.match(/profile\.php\?id=(\d+)/); if (m) return m[1];
+    return v.split(/[/?#]/)[0];
+  }
+  function apply() {
+    $("greet").textContent = cfg.name || defaults.name;
+    var digits = (cfg.phone || "").replace(/[^\d+]/g, "");
+    $("btnCall").href = "tel:" + digits;
+    $("lblCall").textContent = digits ? ((cfg.phoneName ? cfg.phoneName + " · " : "") + cfg.phone) : "Chưa có số, nhờ con cháu cài đặt";
+    $("hintNum").textContent = cfg.phone;
+    var h = fbHandle(cfg.fb);
+    $("btnFb").href = h ? "https://m.me/" + encodeURIComponent(h) : "https://www.messenger.com/";
+    $("lblFb").textContent = cfg.phoneName && h ? "Facebook với " + cfg.phoneName : "Facebook với con cháu";
+    $("btnTv").href = /^https?:\/\//.test(cfg.tv || "") ? cfg.tv : "https://mytv.com.vn/";
+  }
+  $("btnCall").addEventListener("click", function (e) {
+    if (!cfg.phone) { e.preventDefault(); openPanel(); return; }
+    $("hint").hidden = false;
+  });
+
+  function openPanel() {
+    $("inName").value = cfg.name; $("inPhone").value = cfg.phone; $("inPhoneName").value = cfg.phoneName;
+    $("inFb").value = cfg.fb; $("inTv").value = cfg.tv;
+    $("panel").hidden = false; $("savedMsg").hidden = true;
+    $("panel").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  $("gear").addEventListener("click", function () { $("panel").hidden ? openPanel() : ($("panel").hidden = true); });
+  $("close").addEventListener("click", function () { $("panel").hidden = true; });
+  $("save").addEventListener("click", function () {
+    cfg = { name: $("inName").value.trim() || defaults.name, phone: $("inPhone").value.trim(),
+      phoneName: $("inPhoneName").value.trim(), fb: $("inFb").value.trim(), tv: $("inTv").value.trim() || defaults.tv };
+    store(cfg); apply(); $("savedMsg").hidden = false;
+  });
+
+  var thu = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+  function tick() {
+    var d = new Date();
+    $("clock").textContent = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    $("date").textContent = thu[d.getDay()] + ", ngày " + d.getDate() + " tháng " + (d.getMonth() + 1) + " năm " + d.getFullYear();
+  }
+  apply(); tick(); setInterval(tick, 15000);
+})();
+</script>
+
+</body></html>
