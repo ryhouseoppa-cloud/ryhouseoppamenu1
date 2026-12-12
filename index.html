@@ -218,6 +218,31 @@
 <div id="lightbox"><img alt=""></div>
 <div id="diag"></div>
 
+<!-- Chọn hình thức: chạy ngay, không chờ Firebase tải xong -->
+<script>
+(function(){
+  window.__pendingMode = null;
+  document.querySelectorAll(".modebtn").forEach(function(b){
+    b.addEventListener("click", function(){
+      var m = b.getAttribute("data-mode");
+      if (window.__setMode) window.__setMode(m);
+      else {
+        window.__pendingMode = m;
+        document.getElementById("modeScreen").classList.remove("show");
+        document.getElementById("modeLine").textContent = (m === "delivery" ? "🛵 Ship Tận Nơi" : "🍽️ Đặt Tại Chỗ");
+      }
+    });
+  });
+  setTimeout(function(){
+    if (!window.__setMode) {
+      var e = document.getElementById("storeNotice");
+      e.style.display = "block";
+      e.textContent = "Đang tải dữ liệu quán... Nếu quá lâu, vui lòng kiểm tra mạng và tải lại trang.";
+    }
+  }, 6000);
+})();
+</script>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import { getDatabase, ref, get, set, push, update, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
@@ -986,7 +1011,8 @@ function resetAll(){
 }
 
 /* ---------- Sự kiện ---------- */
-document.querySelectorAll(".modebtn").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+window.__setMode = setMode;
+if (window.__pendingMode) setMode(window.__pendingMode);
 $("menu").addEventListener("click", e => {
   const b = e.target.closest("button[data-id]");
   if (b) changeQty(+b.dataset.id, +b.dataset.d);
