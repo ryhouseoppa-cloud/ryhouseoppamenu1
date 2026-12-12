@@ -712,6 +712,7 @@ function openSheet(id) {
   $("shImg").src = billUrl(id);
   $("shErr").textContent = "";
   $("btnPrint").disabled = false;
+  $("btnAction").disabled = false;
   setPrintLabel();
   updateWorkflowUI();
   startShopChat(id);
