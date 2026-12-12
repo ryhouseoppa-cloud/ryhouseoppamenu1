@@ -648,6 +648,7 @@ function updateWorkflowUI() {
   if (!o) return;
   const del = isDelivery(o), st = stageOf(o), a = nextAction(o);
   $("btnAction").hidden = !a;
+  $("btnAction").disabled = false;
   if (a) { $("btnAction").textContent = a.label; $("btnAction").dataset.key = a.key; }
   $("etaBox").hidden = !(a && a.key === "confirm" && del);
   $("btnPrint").hidden = false;
@@ -722,6 +723,7 @@ function closeSheet() { $("sheetWrap").hidden = true; curId = null; stopShopChat
 $("shClose").onclick = closeSheet;
 $("sheetBack").onclick = closeSheet;
 
+let actionBusy = false;
 $("btnAction").onclick = async () => {
   const id = curId; if (!id || !orders[id]) return;
   const o = orders[id], del = isDelivery(o), a = nextAction(o); if (!a) return;
@@ -750,16 +752,20 @@ $("btnAction").onclick = async () => {
     if (del) fields.chatCloseAt = now + CHAT_CLOSE_MS;
     msg = del ? "Đơn hoàn tất. Chat sẽ đóng sau 30 phút" : "Đơn hoàn tất";
   }
-  $("btnAction").disabled = true;
+  if (actionBusy) return;
+  actionBusy = true; $("btnAction").style.opacity = ".6";
+  // Không chờ máy chủ quá 8 giây (Firebase vẫn tự gửi lại khi có mạng) để nút không bị treo
+  const withTimeout = p => Promise.race([p, new Promise(r => setTimeout(r, 8000))]);
   try {
-    await update(ref(db, "orders/" + id), fields);
-    if (a.key === "done" && del) await update(ref(db, "chats/" + id), { closeAt: fields.chatCloseAt });
+    await withTimeout(update(ref(db, "orders/" + id), fields));
+    if (a.key === "done" && del) await withTimeout(update(ref(db, "chats/" + id), { closeAt: fields.chatCloseAt }));
     pushCustomerStatus(o, fields);
     toast(msg);
-    if (closeAfter) closeSheet(); else { $("btnAction").disabled = false; updateWorkflowUI(); }
+    if (closeAfter) closeSheet(); else updateWorkflowUI();
   } catch (e) {
     $("shErr").textContent = "Không cập nhật được đơn: " + e.message;
-    $("btnAction").disabled = false;
+  } finally {
+    actionBusy = false; $("btnAction").style.opacity = ""; $("btnAction").disabled = false;
   }
 };
 
