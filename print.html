@@ -205,6 +205,9 @@
       <input id="menuItemName" placeholder="Tên món" style="display:block;width:100%;padding:11px;margin:7px 0;border:1px solid var(--vien);border-radius:8px">
       <input id="menuItemPrice" type="number" min="0" placeholder="Giá bán (VNĐ)" style="display:block;width:100%;padding:11px;margin:7px 0;border:1px solid var(--vien);border-radius:8px">
       <input id="menuItemImage" placeholder="Link ảnh (https://...)" style="display:block;width:100%;padding:11px;margin:7px 0;border:1px solid var(--vien);border-radius:8px">
+      <label class="btn line" style="display:block;width:100%;text-align:center;cursor:pointer">📷 Chọn ảnh tải lên Drive<input type="file" id="menuItemFile" accept="image/*" hidden></label>
+      <div id="uploadMsg" class="hint"></div>
+      <img id="menuItemPreview" alt="Xem trước ảnh món" hidden style="max-width:140px;border-radius:8px;margin:6px 0">
       <input id="menuItemDesc" placeholder="Mô tả món" style="display:block;width:100%;padding:11px;margin:7px 0;border:1px solid var(--vien);border-radius:8px">
       <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="menuItemAvailable" checked> Đang bán / còn hàng</label>
       <div style="display:flex;gap:8px"><button class="btn" id="saveMenuItem">Lưu món</button><button class="btn line" id="cancelMenuEdit">Hủy sửa</button></div>
@@ -936,7 +939,7 @@ function refreshAdminMenu() {
   const gi = Number(sel.value || 0), g = adminGroups[gi];
   $("adminMenuList").innerHTML = g ? (g.items || []).map(it => `<div style="display:flex;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid var(--vien)"><span style="flex:1;font-size:13px"><b>${esc(it.name)}</b><br>${money(it.price)} · ${it.available === false ? "Hết hàng" : "Đang bán"}</span><button class="tbtn" data-edit-menu="${esc(it.id)}">Sửa</button><button class="tbtn" data-del-menu="${esc(it.id)}">Xóa</button></div>`).join("") || "Chưa có món trong danh mục này" : "Chưa có danh mục";
 }
-function clearMenuForm() { editingMenuId = null; $("menuFormTitle").textContent = "Thêm món mới"; ["menuItemName", "menuItemPrice", "menuItemImage", "menuItemDesc"].forEach(id => $(id).value = ""); $("menuItemAvailable").checked = true; }
+function clearMenuForm() { editingMenuId = null; $("menuFormTitle").textContent = "Thêm món mới"; ["menuItemName", "menuItemPrice", "menuItemImage", "menuItemDesc"].forEach(id => $(id).value = ""); $("menuItemAvailable").checked = true; $("uploadMsg").textContent = ""; $("menuItemPreview").hidden = true; }
 async function loadAdminData() {
   try {
     const [m, h] = await Promise.all([get(ref(db, "menu")), get(ref(db, "storeSettings"))]);
@@ -950,9 +953,47 @@ async function loadAdminData() {
 $("btnManage").onclick = async () => { $("manageWrap").hidden = false; await loadAdminData(); };
 const closeManage = () => { $("manageWrap").hidden = true; }; $("manageClose").onclick = closeManage; $("manageBack").onclick = closeManage;
 $("menuCategory").onchange = refreshAdminMenu;
-$("adminMenuList").onclick = e => { const edit = e.target.closest("[data-edit-menu]"), del = e.target.closest("[data-del-menu]"); const gi = Number($("menuCategory").value || 0); if (edit) { const it = adminGroups[gi].items.find(x => String(x.id) === edit.dataset.editMenu); if (!it) return; editingMenuId = it.id; $("menuFormTitle").textContent = "Sửa món"; $("menuItemName").value = it.name; $("menuItemPrice").value = it.price; $("menuItemImage").value = it.img || ""; $("menuItemDesc").value = it.desc || ""; $("menuItemAvailable").checked = it.available !== false; } if (del && confirm("Bạn chắc chắn muốn xóa món này?")) { adminGroups[gi].items = adminGroups[gi].items.filter(x => String(x.id) !== del.dataset.delMenu); set(ref(db, "menu"), adminGroups).then(() => { refreshAdminMenu(); toast("Đã xóa món"); }).catch(err => toast("Lỗi: " + err.message)); } };
+$("adminMenuList").onclick = e => { const edit = e.target.closest("[data-edit-menu]"), del = e.target.closest("[data-del-menu]"); const gi = Number($("menuCategory").value || 0); if (edit) { const it = adminGroups[gi].items.find(x => String(x.id) === edit.dataset.editMenu); if (!it) return; editingMenuId = it.id; $("menuFormTitle").textContent = "Sửa món"; $("menuItemName").value = it.name; $("menuItemPrice").value = it.price; $("menuItemImage").value = it.img || ""; $("menuItemDesc").value = it.desc || ""; $("menuItemAvailable").checked = it.available !== false; $("uploadMsg").textContent = ""; showPreview(); } if (del && confirm("Bạn chắc chắn muốn xóa món này?")) { adminGroups[gi].items = adminGroups[gi].items.filter(x => String(x.id) !== del.dataset.delMenu); set(ref(db, "menu"), adminGroups).then(() => { refreshAdminMenu(); toast("Đã xóa món"); }).catch(err => toast("Lỗi: " + err.message)); } };
 $("saveMenuItem").onclick = async () => { const gi = Number($("menuCategory").value || 0), name = $("menuItemName").value.trim(), price = Number($("menuItemPrice").value); if (!adminGroups[gi] || !name || !Number.isFinite(price) || price < 0) { $("manageMsg").textContent = "Vui lòng nhập tên món và giá hợp lệ."; return; } const item = { id: editingMenuId || ("m" + Date.now()), name, price, img: $("menuItemImage").value.trim(), desc: $("menuItemDesc").value.trim(), available: $("menuItemAvailable").checked }; const arr = adminGroups[gi].items || (adminGroups[gi].items = []); const ix = arr.findIndex(x => String(x.id) === String(editingMenuId)); if (ix >= 0) arr[ix] = item; else arr.push(item); try { await set(ref(db, "menu"), adminGroups); clearMenuForm(); refreshAdminMenu(); toast("Đã lưu menu"); } catch (e) { $("manageMsg").textContent = "Lỗi lưu menu: " + e.message; } };
 $("cancelMenuEdit").onclick = clearMenuForm;
+
+/* ---- Tải ảnh món lên Google Drive ---- */
+const DRIVE_UPLOAD_URL = "DAN_LINK_WEB_APP_VAO_DAY";   // link kết thúc bằng /exec
+function showPreview() { const u = $("menuItemImage").value.trim(); $("menuItemPreview").hidden = !u; if (u) $("menuItemPreview").src = u; }
+$("menuItemImage").addEventListener("input", showPreview);
+function shrinkToJpeg(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Không đọc được ảnh này")); };
+    img.src = url;
+  });
+}
+$("menuItemFile").onchange = async e => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  if (!DRIVE_UPLOAD_URL.startsWith("https://")) { $("uploadMsg").textContent = "Chưa dán link web app vào DRIVE_UPLOAD_URL."; return; }
+  const pass = localStorage.getItem("ryUploadPass") || prompt("Mật khẩu up ảnh:");
+  if (!pass) return;
+  const target = editingMenuId;
+  $("saveMenuItem").disabled = true; $("uploadMsg").textContent = "Đang tải ảnh lên...";
+  try {
+    const image = await shrinkToJpeg(file);
+    const r = await fetch(DRIVE_UPLOAD_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ image, pass }) });
+    const d = await r.json();
+    if (!d.ok) { if (d.error === "Sai mật khẩu") localStorage.removeItem("ryUploadPass"); throw new Error(d.error); }
+    localStorage.setItem("ryUploadPass", pass);
+    if (editingMenuId !== target) { $("uploadMsg").textContent = "Bạn đã chuyển sang món khác, ảnh chưa được gắn. Link: " + d.url; return; }
+    $("menuItemImage").value = d.url; showPreview();
+    $("uploadMsg").textContent = "Đã tải lên. Bấm “Lưu món” để áp dụng.";
+  } catch (err) { $("uploadMsg").textContent = "Lỗi tải ảnh: " + err.message; }
+  finally { $("saveMenuItem").disabled = false; }
+};
 $("addMenuCategory").onclick = async () => { const name = prompt("Tên danh mục mới:"); if (!name || !name.trim()) return; adminGroups.push({ group: name.trim(), items: [] }); try { await set(ref(db, "menu"), adminGroups); refreshAdminMenu(); $("menuCategory").value = String(adminGroups.length - 1); } catch (e) { toast("Không thêm được danh mục: " + e.message); } };
 
 /* ---- Nhận đơn realtime từ Firebase ---- */
