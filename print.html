@@ -88,6 +88,11 @@
   .btn:disabled{background:#9bbfa7}
   .btn.line{background:#fff;color:var(--nau);border:2px solid var(--nau);font-size:15px;flex:none;padding:13px 14px}
   .btn.alt{background:#245fbd}
+  .btn.danger{color:#c62828;border-color:#c62828}
+  .contact{display:flex;gap:8px;margin:8px 0}
+  .contact a{flex:1;text-align:center;padding:11px;border-radius:10px;border:2px solid var(--nau);color:var(--nau);font-weight:800;font-size:14px;text-decoration:none}
+  .contact[hidden]{display:none}
+  .c3.cancel{color:#c62828;font-weight:700}
   .btn[hidden]{display:none}
 
   .opt{padding:12px 4px;border-bottom:1px solid var(--vien);font-size:16px;line-height:1.4}
@@ -167,6 +172,7 @@
         </select>
       </div>
       <div class="state" id="orderState"></div>
+      <div class="contact" id="contactBox" hidden><a id="smsLink" href="#">📱 Nhắn SMS cho khách</a><a id="zaloLink" href="#" target="_blank" rel="noopener">💬 Nhắn Zalo</a></div>
       <section id="shopChat" style="display:none;margin-top:10px;padding:10px;background:#fff;border:1px solid var(--vien);border-radius:10px">
         <b>💬 Chat với khách giao hàng</b><div id="shopChatMessages" style="max-height:240px;overflow:auto;margin:8px 0;font-size:14px"></div>
         <div style="display:flex;gap:6px"><input id="shopChatInput" placeholder="Nhập tin nhắn..." style="flex:1;min-width:0;padding:10px;border:1px solid var(--vien);border-radius:8px"><button id="shopChatSend" class="btn" style="flex:none;padding:9px 13px;font-size:14px">Gửi</button></div>
@@ -176,6 +182,7 @@
     <div class="sbtns">
       <button class="btn line" id="btnConn2" hidden>Kết nối máy in</button>
       <button class="btn line" id="btnPrint">🖨 In đơn</button>
+      <button class="btn line danger" id="btnCancel">✕ Huỷ đơn</button>
       <button class="btn" id="btnAction">✓ Xác nhận đơn</button>
     </div>
   </div>
@@ -258,6 +265,7 @@ const firebaseConfig = {
 const db = getDatabase(initializeApp(firebaseConfig));
 const CUSTOMER_STATUS_URL = "https://script.google.com/macros/s/AKfycby_eMetehq4jzljgsO1npowcGsZjYB9t6VGd5MDVs95gO6nxPSL6OE8LLj7HP9hWI7-/exec";
 const CUSTOMER_STATUS_SECRET = "dANGHUAN9258@";
+const CANCEL_MSG = "Quán nghỉ 1 hôm nên phải huỷ đơn này. Homiee cho quán xin lại SĐT để chuyển khoản lại nhé ạ!";
 const CHAT_CLOSE_MS = 30 * 60000;   // chat đóng sau 30 phút kể từ khi hoàn tất đơn
 async function pushCustomerStatus(order, fields) {
   const payload = Object.assign({
@@ -600,11 +608,11 @@ function render(force) {
   const shown = done.slice(0, histLimit);
   $("histSub").textContent = done.length ? `Đơn đã xác nhận: ${done.length} (bấm vào đơn để xem, in lại hoặc cập nhật trạng thái)` : "";
   $("listHist").innerHTML = done.length ? shown.map(({ id, o }) => {
-    const n = norm(o), fin = stageOf(o) === "done";
+    const n = norm(o), fin = stageOf(o) === "done", can = stageOf(o) === "cancelled";
     return `<div class="hcard" data-id="${esc(id)}">
       <div class="hhead"><b>${esc(n.code || id)}</b><span>${esc(n.timeText)}</span></div>
       <div class="hname">👤 ${esc(n.customer || "Khách")}</div>
-      <div class="c3${fin ? " ok" : ""}" style="margin:-4px 0 8px">${esc(n.customerStatus || n.status)}</div>
+      <div class="c3${fin ? " ok" : ""}${can ? " cancel" : ""}" style="margin:-4px 0 8px">${esc(n.customerStatus || n.status)}</div>
       <img src="${billUrl(id)}" alt="Bill ${esc(n.code)}" loading="lazy" decoding="async">
     </div>`;
   }).join("") + (done.length > shown.length ? `<button class="more" id="btnMore">Xem thêm (${done.length - shown.length} đơn)</button>` : "")
@@ -655,6 +663,13 @@ function updateWorkflowUI() {
   if (a) { $("btnAction").textContent = a.label; $("btnAction").dataset.key = a.key; }
   $("etaBox").hidden = !(a && a.key === "confirm" && del);
   $("btnPrint").hidden = false;
+  $("btnCancel").hidden = (st === "done" || st === "cancelled");
+  const cancelled = st === "cancelled", ph = String(o.phone || "").replace(/[^\d+]/g, "");
+  $("contactBox").hidden = !(cancelled && ph);
+  if (cancelled && ph) {
+    $("smsLink").href = "sms:" + ph + "?&body=" + encodeURIComponent(CANCEL_MSG);
+    $("zaloLink").href = "https://zalo.me/" + ph.replace(/^\+?84/, "0");
+  }
   if (o.etaMinutes) $("etaMinutes").value = String(o.etaMinutes);
   const proof = o.proofAt ? "📷 Khách đã gửi ảnh chuyển khoản trong chat (xem bên dưới)." : "Chưa có ảnh chuyển khoản trong chat.";
   const txt = {
@@ -664,6 +679,7 @@ function updateWorkflowUI() {
     confirmed: o.customerStatus || "Quán đã xác nhận đơn",
     ready: "Đơn đã làm xong. " + (del ? "Bấm “Bắt đầu giao đơn” khi shipper xuất phát." : "Bấm “Hoàn tất đơn” khi khách đã nhận món."),
     delivering: "Đơn đang giao đến khách. Bấm “Hoàn tất” khi giao xong (chat sẽ tự đóng sau 30 phút).",
+    cancelled: "Đơn đã huỷ. Đã báo khách trong chat/trạng thái đơn. Có thể nhắn thêm qua SMS/Zalo bằng nút bên dưới.",
     done: "Đơn đã hoàn tất." + (o.chatCloseAt && del ? " Chat đóng lúc " + hhmm(o.chatCloseAt) + "." : "")
   };
   $("orderState").textContent = txt[st] || o.customerStatus || "";
@@ -769,6 +785,30 @@ $("btnAction").onclick = async () => {
     $("shErr").textContent = "Không cập nhật được đơn: " + e.message;
   } finally {
     actionBusy = false; $("btnAction").style.opacity = ""; $("btnAction").disabled = false;
+  }
+};
+
+$("btnCancel").onclick = async () => {
+  const id = curId; if (!id || !orders[id]) return;
+  const o = orders[id];
+  if (!confirm("Huỷ đơn " + (o.code || id) + " và báo khách: \"" + CANCEL_MSG + "\"?")) return;
+  if (actionBusy) return;
+  actionBusy = true; $("btnCancel").disabled = true;
+  const now = Date.now();
+  const fields = { cancelled: true, cancelledAt: now, confirmed: true, confirmedAt: o.confirmedAt || now,
+    customerStatus: CANCEL_MSG, status: CANCEL_MSG, stage: "cancelled" };
+  const withTimeout = p => Promise.race([p, new Promise(r => setTimeout(r, 8000))]);
+  try {
+    await withTimeout(update(ref(db, "orders/" + id), fields));
+    // Gửi tin nhắn vào chat để khách thấy và trả lời SĐT (không đóng chat)
+    try { await withTimeout(push(ref(db, "chats/" + id + "/messages"), { sender: "shop", text: CANCEL_MSG, createdAt: now })); } catch (e) {}
+    pushCustomerStatus(o, fields);
+    toast("Đã huỷ đơn và báo khách. Nhắn thêm qua SMS/Zalo nếu cần.");
+    updateWorkflowUI();
+  } catch (e) {
+    $("shErr").textContent = "Không huỷ được đơn: " + e.message;
+  } finally {
+    actionBusy = false; $("btnCancel").disabled = false;
   }
 };
 
