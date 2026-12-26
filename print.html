@@ -137,7 +137,7 @@
 
 <header>
   <div class="top">
-    <h1>Ry House OPPA</h1>
+    <h1><img src="img/logo.png" alt="Ry House OPPA" width="63" height="49" style="display:block;background:#fff;border-radius:10px;padding:2px 6px;box-sizing:content-box"></h1>
     <div class="chip"><i class="dot" id="dot"></i><span id="pstat">Chưa kết nối máy in</span></div>
   </div>
   <div class="tools">
@@ -247,6 +247,15 @@
       <div style="display:flex;gap:8px"><input id="shopLat" type="number" step="any" placeholder="Vĩ độ (lat)" style="flex:1;min-width:0;padding:10px;border:1px solid var(--vien);border-radius:8px"><input id="shopLng" type="number" step="any" placeholder="Kinh độ (lng)" style="flex:1;min-width:0;padding:10px;border:1px solid var(--vien);border-radius:8px"></div>
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn line" id="getShopPos" style="flex:1">📍 Lấy vị trí máy này</button><button class="btn" id="saveShopPos" style="flex:1;font-size:15px;padding:13px">Lưu vị trí quán</button></div>
       <div class="hint">Mở app này ngay tại quán rồi bấm “Lấy vị trí máy này” cho chính xác. Có thể dán tọa độ từ Google Maps (bấm giữ vào điểm quán).<br>Phí ship: &lt;1km 10.000đ · 1–3km 15.000đ · 3–6km 20.000đ · &gt;6km không ship.</div>
+      <hr style="border:0;border-top:1px solid var(--vien);margin:14px 0">
+      <h3 style="margin:8px 0;color:var(--nau)">📱 QR menu cho khách</h3>
+      <button class="btn line" id="btnQrMenu" style="width:100%">Tạo mã QR mở xemmenu.html</button>
+      <div id="qrMenuBox" hidden style="text-align:center;margin:8px 0"><img id="qrMenuImg" alt="QR menu" style="width:240px;max-width:100%"><div class="hint" id="qrMenuUrl" style="word-break:break-all"></div><a class="btn line" id="qrMenuSave" download="QR-menu-RyHouse.png" style="display:block;text-decoration:none">⬇ Lưu ảnh QR để in</a></div>
+      <hr style="border:0;border-top:1px solid var(--vien);margin:14px 0">
+      <h3 style="margin:8px 0;color:var(--nau)">💲 Menu Grab và giá bán</h3>
+      <button class="btn line" id="btnImportGrab" style="width:100%">⬇ Nhập menu Grab (68 món)</button>
+      <button class="btn line" id="btnPrices" style="width:100%;margin-top:8px">💲 Chỉnh giá nhanh</button>
+      <div id="priceBox" hidden><div id="priceList"></div><button class="btn" id="savePrices" style="width:100%;margin:8px 0">Lưu giá mới</button></div>
       <hr style="border:0;border-top:1px solid var(--vien);margin:14px 0">
       <h3 style="margin:8px 0;color:var(--nau)">🍱 Quản lý menu</h3>
       <label style="display:block;margin:6px 0">Danh mục<select id="menuCategory" style="width:100%;padding:10px;border:1px solid var(--vien);border-radius:8px"></select></label>
@@ -2480,6 +2489,56 @@ $("posPrint").onclick = async () => {
   } catch (e) {
     if (posDraft === d) { $("posErr").textContent = "Đơn đã lưu nhưng chưa in được: " + e.message; b.disabled = false; b.textContent = "🖨 In lại"; }
   }
+};
+
+/* ---- QR menu, nhập menu Grab, chỉnh giá nhanh ---- */
+$("btnQrMenu").onclick = () => {
+  const url = new URL("xemmenu.html", location.href).href;
+  const qr = new window.RyQR(-1, 0); qr.addData(unescape(encodeURIComponent(url))); qr.make();
+  const n = qr.getModuleCount(), px = 16, c = document.createElement("canvas");
+  c.width = c.height = (n + 8) * px;
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.fillStyle = "#000";
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) x.fillRect((k + 4) * px, (r + 4) * px, px, px);
+  $("qrMenuImg").src = $("qrMenuSave").href = c.toDataURL("image/png");
+  $("qrMenuUrl").textContent = url; $("qrMenuBox").hidden = false;
+};
+const readMenu = async () => Object.values((await get(ref(db, "menu"))).val() || {});
+$("btnImportGrab").onclick = async () => {
+  try {
+    const r = await fetch("menu-grab.json", { cache: "no-store" });
+    if (!r.ok) throw new Error("Chưa thấy tệp menu-grab.json cạnh print.html");
+    const next = await r.json(), old = await readMenu();
+    if (!confirm("THAY toàn bộ menu hiện tại bằng menu Grab? Giá đã sửa trước đó sẽ mất.")) return;
+    try { localStorage.setItem("ryMenuBackup", JSON.stringify(old)); } catch (e) {}
+    await set(ref(db, "menu"), next);
+    adminGroups = next; refreshAdminMenu(); $("priceBox").hidden = true;
+    toast("Đã nhập menu Grab. Bấm “Chỉnh giá nhanh” để sửa giá.");
+  } catch (e) { $("manageMsg").textContent = "Không nhập được menu: " + e.message; toast($("manageMsg").textContent); }
+};
+$("btnPrices").onclick = async () => {
+  if (!$("priceBox").hidden) { $("priceBox").hidden = true; return; }
+  try {
+    const groups = await readMenu();
+    $("priceList").innerHTML = groups.map(g => `<div class="pos-cat">${esc(g.group)}</div>` + Object.values(g.items || {}).map(it =>
+      `<label style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--vien);font-size:13px">${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy" style="width:44px;height:44px;border-radius:8px;object-fit:cover">` : ""}<span style="flex:1">${esc(it.name)}</span><input type="number" inputmode="numeric" min="0" step="1000" data-price="${esc(it.id)}" data-old="${Number(it.price) || 0}" value="${Number(it.price) || 0}" style="width:92px;padding:9px;font-size:16px;border:1px solid var(--vien);border-radius:8px"></label>`).join("")).join("");
+    $("priceBox").hidden = false;
+  } catch (e) { toast("Không tải được menu: " + e.message); }
+};
+$("savePrices").onclick = async () => {
+  const changed = new Map();
+  for (const i of document.querySelectorAll("[data-price]")) {
+    if (i.value === i.dataset.old) continue;
+    if (i.value === "" || Number(i.value) < 0) { toast("Có ô giá đang trống hoặc không hợp lệ"); i.focus(); return; }
+    changed.set(i.dataset.price, Number(i.value));
+  }
+  if (!changed.size) { toast("Chưa có giá nào thay đổi"); return; }
+  try {
+    const groups = await readMenu();   // đọc lại để không ghi đè trạng thái hết/còn hàng vừa đổi
+    groups.forEach(g => Object.values(g.items || {}).forEach(it => { if (changed.has(String(it.id))) it.price = changed.get(String(it.id)); }));
+    await set(ref(db, "menu"), groups);
+    adminGroups = groups; refreshAdminMenu(); $("priceBox").hidden = true;
+    toast("Đã lưu " + changed.size + " giá mới");
+  } catch (e) { toast("Lỗi lưu giá: " + e.message); }
 };
 
 /* ---- Nhận đơn realtime từ Firebase ---- */
