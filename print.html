@@ -122,6 +122,24 @@
   .pos-item .q{border:0;border-radius:10px;width:40px;height:40px;font-size:22px;font-weight:800;background:#eadfd2;color:var(--nau);flex:none}
   .pos-item .q.add{background:var(--cam);color:#fff}
   .pos-item .n{min-width:22px;text-align:center;font-size:17px;font-weight:800}
+  .pos-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 8px;align-items:start}
+  .pos-tile{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:8px;color:#2a170a;font:600 12px/1.3 inherit;font-family:inherit;text-align:center}
+  .pos-tile i{position:relative;width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff;color:#9a4708;box-shadow:0 2px 10px rgba(59,29,10,.12);font-style:normal}
+  .pos-tile[aria-expanded="true"] i{background:#b4530a;color:#fff;box-shadow:0 6px 14px rgba(180,83,10,.35)}
+  .pos-tile b{position:absolute;top:-3px;right:-3px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#c0262d;color:#fff;border:2px solid var(--nen);font-size:12px;display:flex;align-items:center;justify-content:center}
+  .pos-panel{grid-column:1/-1;background:#fff;border-radius:18px;box-shadow:0 4px 18px rgba(59,29,10,.12);padding:4px 14px 14px;scroll-margin:90px}
+  .pos-panel h2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;padding:14px 0 8px;font-size:16px}
+  .pos-panel h2 small{font-size:12px;font-weight:400;color:var(--xam)}
+  .pos-row{display:flex;align-items:center;gap:8px;padding:11px 0;border-top:1px solid #efe7de}
+  .pos-row .nm{flex:1;min-width:0;border:0;background:none;padding:0;text-align:left;color:inherit;font-family:inherit;font-size:14px;font-weight:600;line-height:1.4}
+  .pos-row .nm small{display:block;margin-top:3px;font-size:14px;font-weight:800;color:#9a4708}
+  .pos-row .q{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid #d8c7b8;background:#fff;color:#3b1d0a;font-size:22px;font-weight:700;padding:0}
+  .pos-row .q.add{border:0;background:#b4530a;color:#fff}
+  .pos-row .n{min-width:24px;text-align:center;font-size:16px;font-weight:800}
+  .pos-fold{width:100%;min-height:44px;margin-top:6px;border:0;border-radius:12px;background:#f3ece4;color:#3b1d0a;font:700 14px inherit;font-family:inherit}
+  .pos-sum{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+  .pos-sum span{font-size:13px;color:var(--xam)}
+  .pos-sum b{font-size:22px}
   .pos-bar{position:sticky;bottom:0;background:var(--nen);padding:8px 0 10px;margin-top:10px;border-top:1px solid var(--vien)}
   .pos-bar input{width:100%;padding:11px;font-size:15px;border:1px solid var(--vien);border-radius:10px;margin-bottom:8px}
   .pos-bar .row{display:flex;gap:8px}
@@ -131,6 +149,8 @@
   .paybtns .btn{flex:none;padding:22px;font-size:19px}
   .btn.blue{background:#245fbd}
   #paneOrder.pane{padding-bottom:0}
+  /* tab Tạo đơn: ẩn hàng nút ở đầu trang cho rộng chỗ chọn món */
+  body.ordering header .tools,body.ordering header .shopbar{display:none}
 </style>
 </head>
 <body>
@@ -164,7 +184,8 @@
     <div id="posMenu"><div class="empty">Đang tải menu…</div></div>
     <div class="pos-bar">
       <input id="posNote" placeholder="Ghi chú cho đơn (nếu có)">
-      <div class="row"><button class="btn line" id="posClear">Xoá hết</button><button class="btn" id="posConfirm" disabled>Chọn món để đặt</button></div>
+      <div class="pos-sum"><span id="posCount">Chưa chọn món</span><b id="posSum">0đ</b></div>
+      <div class="row"><button class="btn line" id="posClear">Xoá hết</button><button class="btn" id="posConfirm" disabled>✓ Xác nhận</button></div>
     </div>
   </section>
   <section class="pane" id="paneHist" hidden>
@@ -1969,6 +1990,7 @@ function render(force) {
 }
 
 function showTab(which) {
+  document.body.classList.toggle("ordering", which === "order");
   [["new", "New"], ["order", "Order"], ["hist", "Hist"]].forEach(([k, n]) => {
     $("pane" + n).hidden = which !== k;
     $("tab" + n).classList.toggle("act", which === k);
@@ -2395,18 +2417,51 @@ const posCart = new Map();   // id món -> số lượng
 const posItems = new Map();  // id món -> {name, price}
 const posTotal = () => [...posCart].reduce((a, [id, q]) => a + q * posItems.get(id).price, 0);
 
+// biểu tượng cho từng danh mục, đoán theo tên
+const POS_ICONS = [
+  [/nước|trà|uống|drink/i, "M6 8h12l-1.500 13h-9zM5 8h14M12 8l2-5h3"],
+  [/tok|bánh gạo/i, "M5 16l9-11a2.100 2.100 0 0 1 3.200 2.700l-9 11A2.100 2.100 0 0 1 5 16zM12 19l7-8.500a2.100 2.100 0 0 1 3 2.700l-7 8.500a2.100 2.100 0 0 1-3-2.700z"],
+  [/set|combo/i, "M4 10h16v10H4zM3 6h18v4H3zM12 6v14M12 6C9 1 5 4 8 6M12 6c3-5 7-2 4 0"],
+  [/kimbap|child/i, "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8z"],
+  [/trộn|mì/i, "M3 12h18a9 9 0 0 1-18 0zM7 12V5M11 12V4M15 12V6M5 7l15-4"],
+  [/cơm/i, "M3 11h18a9 9 0 0 1-18 0zM8 21h8M7 8c0-2 2-2 2-4M13 8c0-2 2-2 2-4"],
+  [/gà/i, "M15 4a5 5 0 0 1 4 8c-2 2.500-5 2-7 3l-3-3c1-2 .5-5 3-7a5 5 0 0 1 3-1zM9 15l-2.500 2.500a1.800 1.800 0 1 1-2-2 1.800 1.800 0 1 1 2-2"]
+];
+const posIcon = name => (POS_ICONS.find(([re]) => re.test(name)) || [0, "M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 2-4 6-3 10h3"])[1];
+let posOpen = null;   // tên danh mục đang mở
+
 function renderPos() {
-  $("posMenu").innerHTML = posGroups.map(g => `<div class="pos-cat">${esc(g.group)}</div>` + g.items.map(it => {
-    const q = posCart.get(it.id) || 0;
-    return `<div class="pos-item${q ? " sel" : ""}"><button class="nm" data-add="${esc(it.id)}">${esc(it.name)}<small>${money(it.price)}</small></button>`
-      + (q ? `<button class="q" data-sub="${esc(it.id)}" aria-label="Bớt">−</button><span class="n">${q}</span>` : "")
-      + `<button class="q add" data-add="${esc(it.id)}" aria-label="Thêm">＋</button></div>`;
-  }).join("")).join("") || `<div class="empty">Chưa có món nào đang bán.<br>Thêm món trong mục Quản lý.</div>`;
+  const tiles = posGroups.map((g, i) => {
+    const q = g.items.reduce((a, it) => a + (posCart.get(it.id) || 0), 0);
+    return `<button class="pos-tile" data-cat="${i}" aria-expanded="${g.group === posOpen}"><i><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${posIcon(g.group)}"></path></svg>${q ? `<b>${q}</b>` : ""}</i><span>${esc(g.group)}</span></button>`;
+  });
+  const open = posGroups.findIndex(g => g.group === posOpen);
+  if (open >= 0) {
+    const g = posGroups[open];
+    const panel = `<div class="pos-panel"><h2>${esc(g.group)}<small>${g.items.length} món</small></h2>` + g.items.map(it => {
+      const q = posCart.get(it.id) || 0;
+      return `<div class="pos-row"><button class="nm" data-add="${esc(it.id)}">${esc(it.name)}<small>${money(it.price)}</small></button>`
+        + (q ? `<button class="q" data-sub="${esc(it.id)}" aria-label="Bớt">−</button><span class="n">${q}</span>` : "")
+        + `<button class="q add" data-add="${esc(it.id)}" aria-label="Thêm">＋</button></div>`;
+    }).join("") + `<button class="pos-fold" data-fold>⌃ Thu gọn</button></div>`;
+    // sổ món ngay dưới hàng 4 ô chứa danh mục đang chọn
+    tiles.splice(Math.min(tiles.length, (Math.floor(open / 4) + 1) * 4), 0, panel);
+  }
+  $("posMenu").innerHTML = tiles.length ? `<div class="pos-grid">${tiles.join("")}</div>` : `<div class="empty">Chưa có món nào đang bán.<br>Thêm món trong mục Quản lý.</div>`;
   const count = [...posCart.values()].reduce((a, q) => a + q, 0);
+  $("posCount").textContent = count ? `${count} món đã chọn` : "Chưa chọn món";
+  $("posSum").textContent = money(posTotal());
   $("posConfirm").disabled = !count;
-  $("posConfirm").textContent = count ? `✓ Xác nhận ${count} món · ${money(posTotal())}` : "Chọn món để đặt";
 }
 $("posMenu").onclick = e => {
+  const cat = e.target.closest("[data-cat]");
+  if (cat || e.target.closest("[data-fold]")) {
+    const name = cat ? posGroups[cat.dataset.cat].group : null;
+    posOpen = name === posOpen ? null : name;
+    renderPos();
+    if (posOpen) $("posMenu").querySelector(".pos-panel").scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return;
+  }
   const add = e.target.closest("[data-add]"), sub = e.target.closest("[data-sub]");
   if (!add && !sub) return;
   const id = add ? add.dataset.add : sub.dataset.sub, q = (posCart.get(id) || 0) + (add ? 1 : -1);
@@ -2426,7 +2481,7 @@ onValue(ref(db, "menu"), snap => {
   renderPos();
 }, err => { $("posMenu").innerHTML = `<div class="empty">Không tải được menu: ${esc(err.message)}</div>`; });
 
-function posReset() { posCart.clear(); $("posNote").value = ""; renderPos(); }
+function posReset() { posCart.clear(); posOpen = null; $("posNote").value = ""; renderPos(); }
 $("posClear").onclick = () => { if (posCart.size && confirm("Xoá hết món đang chọn?")) posReset(); };
 
 function posStep(bill) {

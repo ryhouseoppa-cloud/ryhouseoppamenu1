@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Menu Ry House OPPA</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#fff7ee;color:#2a170a;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{position:sticky;top:0;z-index:5;background:#3b1d0a;color:#fff;text-align:center;padding:calc(10px + env(safe-area-inset-top)) 12px 12px}
+  h1{margin:0}
+  h1 img{display:block;margin:0 auto;background:#fff;border-radius:14px;padding:4px 8px;box-sizing:content-box}
+  #cats{position:sticky;top:var(--hh,150px);z-index:4;display:flex;gap:8px;overflow-x:auto;padding:10px 12px;background:#fff7ee;border-bottom:1px solid #ead9c6}
+  #cats button{flex:none;min-height:40px;padding:0 16px;border-radius:20px;border:1px solid #d8c7b8;background:#fff;color:#3b1d0a;font:600 14px inherit;font-family:inherit;cursor:pointer}
+  main{max-width:900px;margin:0 auto;padding:0 12px 32px}
+  section{scroll-margin-top:calc(var(--hh,150px) + 62px)}
+  h2{font-size:18px;color:#5a2d0c;margin:18px 0 10px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .item{margin:0;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 10px rgba(59,29,10,.08)}
+  .item img{display:block;width:100%;aspect-ratio:1;object-fit:cover;cursor:zoom-in}
+  .name{padding:10px 10px 4px;font-size:14px;font-weight:700;line-height:1.4}
+  .price{padding:0 10px 10px;font-size:15px;font-weight:800;color:#9a4708}
+  .empty{padding:30px;text-align:center;color:#8a7a6d}
+  #lightbox{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;padding:12px}
+  #lightbox img{max-width:100%;max-height:100%;border-radius:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1><img src="img/logo.png" alt="Ry House OPPA" width="108" height="84"></h1>
+</header>
+<nav id="cats" aria-label="Danh mục"></nav>
+<main id="menu"><div class="empty">Đang tải menu…</div></main>
+<div id="lightbox"><img alt=""></div>
+<script src="i18n.js"></script>
+<script>
+// Trang chỉ để xem menu: không nhận đơn, không thanh toán.
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const list = v => Object.values(v || {}).filter(Boolean);
+window.showMenu = data => {
+  const groups = list(data).map(g => ({ group: g.group || "", items: list(g.items).filter(it => it.available !== false) })).filter(g => g.items.length);
+  if (!groups.length) return;
+  $("cats").innerHTML = groups.map((g, i) => `<button type="button" data-cat="${i}">${esc(g.group)}</button>`).join("");
+  $("menu").innerHTML = groups.map((g, i) => `<section id="c${i}"><h2>${esc(g.group)}</h2><div class="grid">` + g.items.map(it =>
+    `<figure class="item">${it.img ? `<img src="${esc(it.img)}" alt="${esc(it.name)}" loading="lazy" onerror="this.style.display='none'">` : ""}<figcaption><div class="name">${esc(it.name)}</div>${Number(it.price) > 0 ? `<div class="price">${Number(it.price).toLocaleString("vi-VN")}đ</div>` : ""}</figcaption></figure>`).join("") + `</div></section>`).join("");
+};
+$("cats").onclick = e => { const b = e.target.closest("[data-cat]"); if (b) $("c" + b.dataset.cat).scrollIntoView({ behavior: "smooth" }); };
+$("menu").onclick = e => { if (e.target.tagName === "IMG") { $("lightbox").querySelector("img").src = e.target.src; $("lightbox").style.display = "flex"; } };
+$("lightbox").onclick = () => $("lightbox").style.display = "none";
+// hiện ngay menu lưu kèm; nếu quán đã sửa menu trên hệ thống thì bản đó sẽ thay vào
+fetch("menu-grab.json").then(r => r.json()).then(d => { if (!window.liveMenu) showMenu(d); }).catch(() => {});
+</script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+const firebaseConfig = { apiKey:"AIzaSyC3olgcofusCG47sisbDWcQJOCdf-7PNhA", authDomain:"ryorder-6a49f.firebaseapp.com", databaseURL:"https://ryorder-6a49f-default-rtdb.asia-southeast1.firebasedatabase.app", projectId:"ryorder-6a49f", appId:"1:162807281227:web:2d50db6ff0ee1ca1273fce" };
+const list = v => Object.values(v || {}).filter(Boolean);
+onValue(ref(getDatabase(initializeApp(firebaseConfig)), "menu"), snap => {
+  // chỉ dùng menu trên hệ thống khi đã có ảnh (đã bấm "Nhập menu Grab")
+  if (list(snap.val()).some(g => list(g.items).some(it => it.img))) { window.liveMenu = true; showMenu(snap.val()); }
+});
+</script>
+</body>
+</html>
