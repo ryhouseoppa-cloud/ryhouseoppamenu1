@@ -1,0 +1,41 @@
+#EXTM3U
+#EXTINF:-1 group-title="HTV" tvg-id="HTV1.vn@SD",HTV1 (1080p)
+https://freem3u.xyz/api/live/play.m3u8?vid=190
+#EXTINF:-1 group-title="HTV" tvg-id="HTV1.vn@SD",HTV1 (720p)
+https://dethich.pw/htv1/index.m3u8
+#EXTINF:-1 group-title="HTV" tvg-id="HTV2.vn@HD",HTV2 (1080p)
+https://freem3u.xyz/api/live/play.m3u8?vid=191
+#EXTINF:-1 group-title="HTV" tvg-id="HTV2.vn@HD",HTV2 (720p)
+https://dethich.pw/htv2/index.m3u8
+#EXTINF:-1 group-title="HTV" tvg-id="HTV3.vn@SD",HTV3 (1080p)
+https://freem3u.xyz/api/live/play.m3u8?vid=192
+#EXTINF:-1 group-title="HTV" tvg-id="HTV3.vn@SD",HTV3 (720p)
+https://dethich.pw/htv3/index.m3u8
+#EXTINF:-1 group-title="HTV" tvg-id="HTV4.vn@HD",HTV4 (1080p)
+https://freem3u.xyz/api/live/play.m3u8?vid=9
+#EXTINF:-1 group-title="HTV" tvg-id="HTV4.vn@HD",HTV4 (720p)
+https://dethich.pw/htv4/index.m3u8
+#EXTINF:-1 group-title="HTV" tvg-id="HTV5.vn@HD",HTV5 (1080p)
+https://freem3u.xyz/api/live/play.m3u8?vid=151
+#EXTINF:-1 group-title="HTV" tvg-id="HTV7.vn@SD",HTV7 (1080p)
+https://freem3u.xyz/api/live/play.m3u8?vid=193
+#EXTINF:-1 group-title="HTV" tvg-id="HTV7.vn@SD",HTV7 (720p)
+https://dethich.pw/htv7/index.m3u8
+#EXTINF:-1 group-title="HTV" tvg-id="HTV9.vn@SD",HTV9 (1080p)
+https://freem3u.xyz/api/live/play.m3u8?vid=194
+#EXTINF:-1 group-title="HTV" tvg-id="HTV9.vn@SD",HTV9 (720p)
+https://dethich.pw/htv9/index.m3u8
+#EXTINF:-1 group-title="HTV" tvg-id="HTVSports.vn@SD",HTV Thể Thao (1080p)
+https://dethich.pw/htvthethao/index.m3u8
+#EXTINF:-1 group-title="HTVC" tvg-id="HTVCFamily.vn@SD",HTVC Gia Đình (720p)
+https://dethich.pw/htvcgiadinh/index.m3u8
+#EXTINF:-1 group-title="HTVC" tvg-id="HTVCMovies.vn@SD",HTVC Phim (720p)
+https://dethich.pw/htvcphim/index.m3u8
+#EXTINF:-1 group-title="HTVC" tvg-id="HTVCPlus.vn@SD",HTVC Plus (1080p)
+https://freem3u.xyz/api/live/play.m3u8?vid=132
+#EXTINF:-1 group-title="HTVC" tvg-id="HTVCPureVietnamese.vn@SD",HTVC Thuần Việt (1080p)
+https://freem3u.xyz/api/live/play.m3u8?vid=13
+#EXTINF:-1 group-title="HTVC" tvg-id="HTVCTravelandLife.vn@SD",HTVC Du Lịch và Cuộc Sống (1080p)
+https://freem3u.xyz/api/live/play.m3u8?vid=133
+#EXTINF:-1 group-title="HTVC" tvg-id="HTVCWomen.vn@SD",HTVC Phụ Nữ (720p)
+https://dethich.pw/htvcphunu/index.m3u8
